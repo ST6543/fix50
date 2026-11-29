@@ -309,10 +309,23 @@ export default function PerformanceRunScreen() {
       // server, dus sturen we de gebruiker naar de geschiedenis met een eerlijke
       // melding in plaats van "opslaan mislukt".
       if (result.queued) {
+        // De koppeling met de gekozen sproeierwissel kan pas als de meting op de
+        // server staat. Onthoud hem, zodat hij bij de verzending alsnog gelegd
+        // wordt in plaats van stil te verdwijnen.
+        let linkNote = '';
+        if (jetKey) {
+          try {
+            await perfService.rememberRunLink(result.run.id, selectedJet?.map((c) => c.id) ?? [jetKey]);
+            linkNote = ' De koppeling met de sproeierwissel wordt dan automatisch gelegd.';
+          } catch {
+            linkNote = ' De koppeling met de sproeierwissel kon niet worden bewaard.';
+          }
+        }
         watchRef.current?.remove();
         Alert.alert(
           'Meting lokaal bewaard',
-          'Je bent offline. De meting is op dit toestel bewaard en wordt verzonden zodra je weer online bent.',
+          'Je bent offline. De meting is op dit toestel bewaard en wordt verzonden zodra je weer online bent.' +
+            linkNote,
           [{ text: 'OK', onPress: () => navigation.navigate('PerformanceHistory') }],
         );
         return;

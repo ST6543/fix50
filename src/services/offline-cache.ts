@@ -184,6 +184,76 @@ export async function cacheGet<T>(key: string): Promise<T | null> {
   }
 }
 
+export async function cacheDelete(key: string): Promise<void> {
+  if (isWeb) {
+    webKv.delete(key);
+    return;
+  }
+  const d = await getDb();
+  await d.runAsync('delete from cache_kv where key = ?', key);
+}
+
+// ── Uitgestelde koppelingen: meting ↔ sproeierwissel ─────────
+/**
+ * Een meting die offline bewaard is, bestaat nog niet op de server. De
+ * koppeling met de gekozen sproeierwissel kan dus pas bij de verzending worden
+ * gelegd; hier wachten we erop in plaats van hem stil te verliezen.
+ */
+export interface PendingRunLink {
+  runId: string;
+  changeIds: string[];
+  createdAt: number;
+}
+
+const RUN_LINKS_KEY = 'pending_run_links';
+
+/** Ruim een koppeling op als hij na een week nog steeds niet gelegd kon worden. */
+const RUN_LINK_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
+
+/** Onthoudt dat een later verzonden meting nog aan deze wissel gekoppeld moet worden. */
+export async function queueRunLink(runId: string, changeIds: string[]): Promise<void> {
+  if (changeIds.length === 0) return;
+  const existing = (await cacheGet<PendingRunLink[]>(RUN_LINKS_KEY)) ?? [];
+  const rest = existing.filter((link) => link.runId !== runId);
+  await cacheSet(RUN_LINKS_KEY, [...rest, { runId, changeIds, createdAt: Date.now() }]);
+}
+
+/**
+ * Legt alle wachtende koppelingen alsnog en geeft het aantal gelegde
+ * koppelingen terug. Zolang de wissel zelf nog in de wachtrij staat, levert de
+ * update geen rijen op; de koppeling blijft dan staan voor een volgende poging.
+ */
+export async function flushRunLinks(): Promise<number> {
+  const links = (await cacheGet<PendingRunLink[]>(RUN_LINKS_KEY)) ?? [];
+  if (links.length === 0) return 0;
+
+  const remaining: PendingRunLink[] = [];
+  const now = Date.now();
+  let linked = 0;
+
+  for (const link of links) {
+    if (now - link.createdAt > RUN_LINK_MAX_AGE_MS) continue;
+    try {
+      const { data, error } = await supabase
+        .from('tuning_changes')
+        .update({ run_id: link.runId })
+        .in('id', link.changeIds)
+        .select('id');
+      if (error || !data || data.length === 0) {
+        remaining.push(link);
+        continue;
+      }
+      linked += 1;
+    } catch {
+      remaining.push(link);
+    }
+  }
+
+  if (remaining.length === 0) await cacheDelete(RUN_LINKS_KEY);
+  else await cacheSet(RUN_LINKS_KEY, remaining);
+  return linked;
+}
+
 /**
  * Zet een schrijfactie in de wachtrij. `rowId` is het id van de rij (of het
  * groeps-id bij meerdere regels); `payload` is precies wat er verstuurd moet
@@ -285,6 +355,15 @@ export async function flushSyncQueue(): Promise<SyncFlushResult> {
     } catch {
       failed += 1;
     }
+  }
+
+  // Een meting die nu op de server staat, kan alsnog aan de gekozen
+  // sproeierwissel gekoppeld worden. Lukt dat niet, dan blijft de koppeling
+  // staan voor een volgende poging.
+  try {
+    await flushRunLinks();
+  } catch {
+    // De koppeling blijft bewaard; de volgende flush probeert het opnieuw.
   }
 
   const pending = await pendingSyncCount();

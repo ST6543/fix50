@@ -3,7 +3,7 @@ import { randomUUID } from 'expo-crypto';
 
 import { isOfflineError, query } from './api';
 import { currentUserId } from './offline-queue';
-import { queueSync } from './offline-cache';
+import { queueRunLink, queueSync } from './offline-cache';
 import { supabase } from '@/lib/supabase';
 import type { PerformancePoint, PerformanceRun, UUID } from '@/types';
 import type { PerformanceRunInput } from '@/lib/validation';
@@ -73,6 +73,14 @@ export async function saveRun(args: {
       queued: true,
     };
   }
+}
+
+/**
+ * Onthoudt de koppeling met de sproeierwissel voor een meting die nog in de
+ * wachtrij staat. De flush legt hem zodra de meting op de server staat.
+ */
+export async function rememberRunLink(runId: UUID, changeIds: UUID[]): Promise<void> {
+  await queueRunLink(runId, changeIds);
 }
 
 export async function listRuns(limit = 50, scooterId?: UUID): Promise<PerformanceRun[]> {
