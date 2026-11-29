@@ -3,7 +3,7 @@
  * van stil als mislukt of als verzonden te gelden.
  */
 import React from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-native';
 
 import { Button, Card, IconTile } from '@/components/ui';
 import { SendIcon } from '@/components/icons';
@@ -18,13 +18,13 @@ function timeLabel(ms: number | null): string | null {
   return date.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
 }
 
-export default function SyncBanner() {
+export default function SyncBanner({ style }: { style?: StyleProp<ViewStyle> }) {
   const { pending, oldestAt, syncing, flush } = useSyncQueue();
   if (pending === 0) return null;
 
   const since = timeLabel(oldestAt);
   return (
-    <Card style={styles.card}>
+    <Card style={[styles.card, style]}>
       <View style={styles.row}>
         <IconTile tone="warning" size={34} radius={10}>
           <SendIcon size={16} color={colors.warning} />

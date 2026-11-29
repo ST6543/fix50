@@ -9,6 +9,7 @@ import PerformanceScreen from '@/features/performance/PerformanceScreen';
 import FuelScreen from '@/features/fuel/FuelScreen';
 import { DropletIcon, GaugeIcon, SlidersIcon } from '@/components/icons';
 import { SegmentSwitch, TabHeader } from '@/components/ui';
+import SyncBanner from '@/components/SyncBanner';
 import { colors, spacing } from '@/theme';
 
 type Segment = 'tuning' | 'gpstest' | 'tankbeurten';
@@ -32,6 +33,8 @@ export default function GarageScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <TabHeader title="Garage" subtitle="Tuning, tankbeurten en metingen" />
+      {/* Nog niet verzonden wijzigingen — ook zichtbaar op de tab waar ze gemaakt zijn. */}
+      <SyncBanner style={styles.banner} />
       <SegmentSwitch segments={segments} value={segment} onChange={setSegment} style={styles.switchRow} />
       <View style={styles.body}>
         {segment === 'tuning' ? (
@@ -48,6 +51,7 @@ export default function GarageScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  banner: { marginHorizontal: spacing.l, marginTop: spacing.s },
   switchRow: { marginHorizontal: spacing.l, marginTop: spacing.s, marginBottom: spacing.s },
   body: { flex: 1 },
 });

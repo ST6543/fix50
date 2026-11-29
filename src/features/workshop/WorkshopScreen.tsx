@@ -8,6 +8,7 @@ import DiagnosisScreen from '@/features/diagnosis/DiagnosisScreen';
 import MaintenanceScreen from '@/features/maintenance/MaintenanceScreen';
 import { ChatIcon, WrenchIcon } from '@/components/icons';
 import { SegmentSwitch, TabHeader } from '@/components/ui';
+import SyncBanner from '@/components/SyncBanner';
 import { colors, spacing } from '@/theme';
 
 type Segment = 'diagnose' | 'onderhoud';
@@ -30,6 +31,8 @@ export default function WorkshopScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <TabHeader title="Werkplaats" subtitle="Diagnose en onderhoud" />
+      {/* Nog niet verzonden wijzigingen — ook zichtbaar op de tab waar ze gemaakt zijn. */}
+      <SyncBanner style={styles.banner} />
       <SegmentSwitch segments={segments} value={segment} onChange={setSegment} style={styles.switchRow} />
       <View style={styles.body}>{segment === 'diagnose' ? <DiagnosisScreen embedded /> : <MaintenanceScreen embedded />}</View>
     </SafeAreaView>
@@ -38,6 +41,7 @@ export default function WorkshopScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
+  banner: { marginHorizontal: spacing.l, marginTop: spacing.s },
   switchRow: { marginHorizontal: spacing.l, marginTop: spacing.s, marginBottom: spacing.s },
   body: { flex: 1 },
 });
