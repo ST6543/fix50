@@ -3,6 +3,7 @@ import { randomUUID } from 'expo-crypto';
 
 import { query } from './api';
 import { currentUserId, sendOrQueue, type SendResult } from './offline-queue';
+import { isQueuedRowId } from './offline-cache';
 import { supabase } from '@/lib/supabase';
 import type { TuningChange, TuningSetup, UUID } from '@/types';
 import { JET_PART_LABELS } from '@/lib/jet-log';
@@ -143,11 +144,20 @@ export async function restoreChanges(rows: TuningChange[]): Promise<void> {
 }
 
 export interface NewChangeRow {
+  /** Client-id; leeg = de service genereert er een. */
+  id?: UUID;
   part: string;
   oldValue?: string | null;
   newValue?: string | null;
   result?: string | null;
   notes?: string | null;
+}
+
+/** Wat een wissel opleverde: of hij verzonden is, en de regels met hun id. */
+export interface SavedChangesResult {
+  result: SendResult;
+  /** De regels van deze wissel, ook als ze nog lokaal in de wachtrij staan. */
+  rows: TuningChange[];
 }
 
 /**
@@ -162,13 +172,17 @@ export async function addChanges(args: {
   kmAtChange?: number | null;
   /** Hergebruik een bestaand groeps-id; standaard komt er een nieuwe. */
   groupId?: UUID | null;
-}): Promise<SendResult> {
-  if (args.rows.length === 0) return 'sent';
+}): Promise<SavedChangesResult> {
+  if (args.rows.length === 0) return { result: 'sent', rows: [] };
   const userId = await currentUserId();
 
   const groupId = args.groupId ?? randomUUID();
   const changedAt = new Date().toISOString();
+  // Elke regel krijgt meteen een client-id. Zo heeft een offline gelogde wissel
+  // al een stabiele sleutel en kan een meting eraan gekoppeld worden vóór de
+  // verzending; dezelfde id's gelden daarna ook op de server.
   const payload = args.rows.map((row) => ({
+    id: row.id ?? randomUUID(),
     user_id: userId,
     scooter_id: args.scooterId,
     setup_id: args.setupId ?? null,
@@ -182,9 +196,33 @@ export async function addChanges(args: {
     changed_at: changedAt,
   }));
   // Alle regels van één wissel gaan als geheel de wachtrij in.
-  return sendOrQueue('tuning_changes', groupId, payload, () =>
+  const result = await sendOrQueue('tuning_changes', groupId, payload, () =>
     query<void>(() => supabase.from('tuning_changes').insert(payload)),
   );
+  return {
+    result,
+    rows: payload.map((row) => ({
+      id: row.id,
+      scooter_id: row.scooter_id,
+      setup_id: row.setup_id,
+      run_id: null,
+      group_id: row.group_id,
+      changed_at: row.changed_at,
+      km_at_change: row.km_at_change,
+      part: row.part,
+      old_value: row.old_value,
+      new_value: row.new_value,
+      result: row.result,
+      notes: row.notes,
+      created_at: changedAt,
+      run: null,
+    })),
+  };
+}
+
+/** Staat deze wissel nog in de wachtrij en dus nog niet op de server? */
+export async function isChangePending(changeId: UUID): Promise<boolean> {
+  return isQueuedRowId(changeId);
 }
 
 export async function addChange(args: {
@@ -197,7 +235,7 @@ export async function addChange(args: {
   notes?: string | null;
   kmAtChange?: number | null;
 }): Promise<SendResult> {
-  return addChanges({
+  const saved = await addChanges({
     scooterId: args.scooterId,
     setupId: args.setupId,
     kmAtChange: args.kmAtChange,
@@ -211,4 +249,5 @@ export async function addChange(args: {
       },
     ],
   });
+  return saved.result;
 }

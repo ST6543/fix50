@@ -255,6 +255,15 @@ export async function flushRunLinks(): Promise<number> {
 }
 
 /**
+ * Staat er nog een wachtrij-rij met dit id? Bijvoorbeeld een sproeierwissel die
+ * offline gelogd is: die bestaat lokaal al, maar nog niet op de server.
+ */
+export async function isQueuedRowId(id: string): Promise<boolean> {
+  const rows = await readQueue();
+  return rows.some((row) => row.row_id === id || row.payload.includes(`"${id}"`));
+}
+
+/**
  * Zet een schrijfactie in de wachtrij. `rowId` is het id van de rij (of het
  * groeps-id bij meerdere regels); `payload` is precies wat er verstuurd moet
  * worden, dus een object of een array.

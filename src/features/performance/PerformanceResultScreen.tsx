@@ -90,11 +90,15 @@ export default function PerformanceResultScreen() {
 
         {route.params.linkIssue ? (
           <Card style={styles.linkWarnCard}>
-            <Text style={styles.linkWarnLabel}>KOPPELING MISLUKT</Text>
+            <Text style={styles.linkWarnLabel}>
+              {route.params.linkIssue === 'wacht-op-verzending' ? 'KOPPELING VOLGT' : 'KOPPELING MISLUKT'}
+            </Text>
             <Text style={styles.linkWarnText}>
               {route.params.linkIssue === 'niet-gevonden'
                 ? 'De gekozen sproeierwissel bestaat niet meer. De meting is opgeslagen zonder koppeling.'
-                : 'De meting is opgeslagen, maar het koppelen aan de sproeierwissel mislukte. Probeer het later opnieuw.'}
+                : route.params.linkIssue === 'wacht-op-verzending'
+                  ? 'De sproeierwissel staat nog in de wachtrij. Zodra hij verzonden is, wordt de meting er automatisch aan gekoppeld.'
+                  : 'De meting is opgeslagen, maar het koppelen aan de sproeierwissel mislukte. Probeer het later opnieuw.'}
             </Text>
           </Card>
         ) : null}

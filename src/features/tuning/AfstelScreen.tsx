@@ -615,7 +615,7 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
     try {
       // Eén insert met één groeps-id: de regels van deze wissel horen
       // expliciet bij elkaar, ook als ze later buiten een tijdvenster vallen.
-      const result = await tuningService.addChanges({
+      const saved = await tuningService.addChanges({
         scooterId: activeScooter.id,
         setupId: activeSetupId,
         rows: rows.map((row) => ({
@@ -628,11 +628,13 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
       });
       setJetBaseline(jetConfig);
       setJetTestNote('');
-      if (result === 'queued') {
-        // Offline: de wissel staat nog in de wachtrij, dus opnieuw laden zou
-        // falen en de wissel ten onrechte als mislukt laten lijken.
+      if (saved.result === 'queued') {
+        // Offline: toon de wissel meteen met zijn eigen id. Zo verdwijnt hij niet
+        // uit het log en blijft "Test deze wissel" werken; de koppeling met de
+        // meting wordt bij de verzending alsnog gelegd.
+        setJetLog((prev) => [...saved.rows, ...prev].slice(0, JET_LOG_ROWS));
         setQueuedNote(
-          'Sproeierwissel lokaal bewaard — nog niet verzonden. Zodra je online bent gaat hij automatisch naar de server.',
+          'Sproeierwissel lokaal bewaard — nog niet verzonden. Testen kan al; de koppeling met de meting wordt bij verzending gelegd.',
         );
         setLogNote(null);
         return;

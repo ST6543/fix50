@@ -30,7 +30,11 @@ export type RootStackParamList = {
   /** `jetChangeKey` = id van een sproeierwissel: de meting hoort dan bij die wissel. */
   PerformanceRun: { jetChangeKey?: string } | undefined;
   /** `linkIssue` = de gekozen wissel kon niet gekoppeld worden; het resultaat meldt dat expliciet. */
-  PerformanceResult: { runId: string; linkIssue?: 'niet-gevonden' | 'opslaan-mislukt' };
+  PerformanceResult: {
+    runId: string;
+    /** `wacht-op-verzending` = de wissel staat nog in de wachtrij en wordt later gekoppeld. */
+    linkIssue?: 'niet-gevonden' | 'opslaan-mislukt' | 'wacht-op-verzending';
+  };
   PerformanceHistory: undefined;
   ScooterDetail: { scooterId: string };
   /** Chronologische lijn van één scooter; zonder id de actieve scooter. */

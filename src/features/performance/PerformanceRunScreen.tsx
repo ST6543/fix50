@@ -14,6 +14,7 @@ import * as perfService from '@/services/performance';
 import {
   attachRunToJetChange,
   getActiveSetup,
+  isChangePending,
   listChanges,
 } from '@/services/tuning';
 import { jetChoices, jetGroupHasRun, jetGroupLabel, JET_RETEST_WARNING } from '@/lib/jet-log';
@@ -335,14 +336,21 @@ export default function PerformanceRunScreen() {
       // De key uit de navigatie is leidend. Staat de wissel niet meer in het
       // log, dan proberen we hem alsnog te koppelen; de service zegt hoeveel
       // regels echt gekoppeld zijn, zodat niets stil ongekoppeld blijft.
-      let linkIssue: 'niet-gevonden' | 'opslaan-mislukt' | undefined;
+      let linkIssue: 'niet-gevonden' | 'opslaan-mislukt' | 'wacht-op-verzending' | undefined;
       if (jetKey) {
+        const changeIds = selectedJet?.map((c) => c.id) ?? [jetKey];
         try {
-          const linked = await attachRunToJetChange({
-            runId: saved.id,
-            changeIds: selectedJet?.map((c) => c.id) ?? [jetKey],
-          });
-          if (linked === 0) linkIssue = 'niet-gevonden';
+          const linked = await attachRunToJetChange({ runId: saved.id, changeIds });
+          if (linked === 0) {
+            // De wissel kan zelf nog in de wachtrij staan. Dan is er niets weg:
+            // de koppeling wordt bij de verzending alsnog gelegd.
+            if (await isChangePending(jetKey)) {
+              await perfService.rememberRunLink(saved.id, changeIds);
+              linkIssue = 'wacht-op-verzending';
+            } else {
+              linkIssue = 'niet-gevonden';
+            }
+          }
         } catch {
           linkIssue = 'opslaan-mislukt';
         }
