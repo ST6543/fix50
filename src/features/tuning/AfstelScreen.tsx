@@ -10,6 +10,7 @@ import { Badge, Button, Card, Chip, ChipRow, Input, Slider } from '@/components/
 import { useScooters } from '@/hooks/useScooters';
 import * as ImagePicker from 'expo-image-picker';
 import * as tuningService from '@/services/tuning';
+import type { SendResult } from '@/services/offline-queue';
 import { ENGINE_BLOCKS, findBlockFromText } from '@/data/engineBlocks';
 import { colors, fonts, radii, spacing } from '@/theme';
 import type { TuningChange, TuningSetup } from '@/types';
@@ -227,6 +228,8 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
   const [gearRear, setGearRear] = useState(47);
   const [gearPresetId, setGearPresetId] = useState<string | null>(null);
   const [logNote, setLogNote] = useState<string | null>(null);
+  // Een wissel die lokaal bewaard is maar nog niet naar de server ging.
+  const [queuedNote, setQueuedNote] = useState<string | null>(null);
 
   // ── Testopstellingen: opgeslagen setups, één tik om te wisselen ──
   const [setups, setSetups] = useState<TuningSetup[]>([]);
@@ -502,6 +505,22 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
     if (rear !== null) setGearRear(rear);
   }
 
+  /**
+   * Verwerkt het resultaat van een tuning-insert. Offline belandt de wissel in
+   * de wachtrij; dat mag nooit als "op de server opgeslagen" klinken.
+   */
+  function noteSaved(result: SendResult, sentNote: string) {
+    if (result === 'queued') {
+      setQueuedNote(
+        'Lokaal bewaard — nog niet verzonden. Zodra je online bent gaat de wissel automatisch naar de server.',
+      );
+      setLogNote(null);
+      return;
+    }
+    setQueuedNote(null);
+    setLogNote(sentNote);
+  }
+
   async function switchSetup(s: TuningSetup) {
     applySetupValues(s);
     setActiveSetupId(s.id);
@@ -509,13 +528,14 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
     if (!activeScooter) return;
     try {
       await tuningService.activateSetup(activeScooter.id, s.id);
-      await tuningService.addChange({
+      const result = await tuningService.addChange({
         scooterId: activeScooter.id,
         setupId: s.id,
         part: 'Testopstelling gewisseld',
         newValue: s.name,
         result: 'Geladen in Afstelhulp',
       });
+      noteSaved(result, `Testopstelling "${s.name}" geladen.`);
     } catch {
       // Wisselen in de UI mag nooit stuklopen op het activeren.
     }
@@ -564,14 +584,14 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
   const saveCarbAdvice = async () => {
     if (!activeScooter) return;
     try {
-      await tuningService.addChange({
+      const result = await tuningService.addChange({
         scooterId: activeScooter.id,
         part: 'Afstelhulp: startafstelling',
         newValue: `${cc}cc ${carbMm}mm · sproeier ${carb.jetLow}-${carb.jetHigh} · clip ${carb.clip} · ${carb.plug ?? `hittegraad ${carb.heat}`}`,
         result: `Powerband-richtpunt ±${carb.powerbandRpm} rpm`,
         notes: [block?.label, CARB_SETUP_LABELS[setupType], cooling, material].filter(Boolean).join(' · '),
       });
-      setLogNote('Startafstelling opgeslagen in de tuninggeschiedenis.');
+      noteSaved(result, 'Startafstelling opgeslagen in de tuninggeschiedenis.');
     } catch {
       setLogNote('Opslaan mislukt — controleer of je een actieve scooter hebt.');
     }
@@ -595,7 +615,7 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
     try {
       // Eén insert met één groeps-id: de regels van deze wissel horen
       // expliciet bij elkaar, ook als ze later buiten een tijdvenster vallen.
-      await tuningService.addChanges({
+      const result = await tuningService.addChanges({
         scooterId: activeScooter.id,
         setupId: activeSetupId,
         rows: rows.map((row) => ({
@@ -608,6 +628,16 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
       });
       setJetBaseline(jetConfig);
       setJetTestNote('');
+      if (result === 'queued') {
+        // Offline: de wissel staat nog in de wachtrij, dus opnieuw laden zou
+        // falen en de wissel ten onrechte als mislukt laten lijken.
+        setQueuedNote(
+          'Sproeierwissel lokaal bewaard — nog niet verzonden. Zodra je online bent gaat hij automatisch naar de server.',
+        );
+        setLogNote(null);
+        return;
+      }
+      setQueuedNote(null);
       const list = await tuningService.listChanges(activeScooter.id);
       setJetLog(list.filter((r) => isJetChangePart(r.part)).slice(0, JET_LOG_ROWS));
       setLogNote(
@@ -633,14 +663,14 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
   const saveGear = async () => {
     if (!activeScooter) return;
     try {
-      await tuningService.addChange({
+      const result = await tuningService.addChange({
         scooterId: activeScooter.id,
         part: 'Vertanding (ketting)',
         newValue: `${gearFront}/${gearRear} = ${gearing.ratio.toFixed(2)}`,
         result: gearing.deltaPct === null ? null : `${gearing.deltaPct > 0 ? '+' : ''}${gearing.deltaPct}% t.o.v. referentie`,
         notes: gearPreset?.label ?? null,
       });
-      setLogNote('Vertanding opgeslagen in de tuninggeschiedenis.');
+      noteSaved(result, 'Vertanding opgeslagen in de tuninggeschiedenis.');
     } catch {
       setLogNote('Opslaan mislukt — controleer of je een actieve scooter hebt.');
     }
@@ -655,16 +685,28 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
       if (next.belt !== cvt.belt) rows.push(['V-snaar', `${cvt.belt}mm`, `${next.belt}mm`]);
       if (next.clutch !== cvt.clutch) rows.push(['Trekveren (aangrijpen)', cvtClutchLabel(cvt.clutch), cvtClutchLabel(next.clutch)]);
       try {
+        let anyQueued = false;
         for (const [part, oldValue, newValue] of rows) {
-          await tuningService.addChange({
+          const result = await tuningService.addChange({
             scooterId: activeScooter.id,
             part,
             oldValue,
             newValue,
             result: 'Toegepast via Afstelhulp-suggestie',
           });
+          if (result === 'queued') anyQueued = true;
         }
-        if (rows.length > 0) setLogNote(`${rows.length} afstelwijziging(en) opgeslagen in de tuninggeschiedenis.`);
+        if (rows.length > 0) {
+          if (anyQueued) {
+            setQueuedNote(
+              'Afstelwijziging lokaal bewaard — nog niet verzonden. Zodra je online bent gaat hij automatisch naar de server.',
+            );
+            setLogNote(null);
+          } else {
+            setQueuedNote(null);
+            setLogNote(`${rows.length} afstelwijziging(en) opgeslagen in de tuninggeschiedenis.`);
+          }
+        }
       } catch {
         // Loggen mag de suggestie nooit in de weg zitten.
       }
@@ -695,6 +737,11 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
         {logNote ? (
           <Card style={styles.logNoteCard}>
             <Text style={styles.logNote}>{logNote}</Text>
+          </Card>
+        ) : null}
+        {queuedNote ? (
+          <Card style={styles.logNoteCard}>
+            <Text style={styles.queuedNote}>{queuedNote}</Text>
           </Card>
         ) : null}
 
@@ -1508,6 +1555,7 @@ const styles = StyleSheet.create({
   liveHint: { color: colors.textSubtle, fontSize: 11.5, marginTop: spacing.s },
   logNoteCard: { marginBottom: spacing.m },
   logNote: { color: colors.success, fontWeight: '700', fontSize: 13 },
+  queuedNote: { color: colors.warning, fontWeight: '700', fontSize: 13 },
   blockInfo: { marginTop: spacing.s, backgroundColor: colors.surfaceAlt, borderRadius: radii.s, borderWidth: 1, borderColor: colors.borderSoft, padding: spacing.s },
   blockInfoTitle: { color: colors.text, fontWeight: '800', fontSize: 14, textTransform: 'uppercase' },
   blockInfoLine: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 4 },

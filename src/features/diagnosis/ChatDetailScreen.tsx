@@ -43,6 +43,8 @@ export default function ChatDetailScreen() {
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
   const [pendingAction, setPendingAction] = useState<chatService.ChatActionProposal | null>(null);
+  // Een wijziging die lokaal bewaard is maar nog niet naar de server ging.
+  const [queuedNote, setQueuedNote] = useState<string | null>(null);
   const listRef = useRef<FlatList<ChatMessage>>(null);
 
   // Seed-bericht van chips op Diagnosis tab
@@ -143,14 +145,21 @@ export default function ChatDetailScreen() {
         await scootersService.updateKilometers(activeScooter.id, Number(a.data.current_km));
         Alert.alert('Opgeslagen', 'Kilometerstand bijgewerkt.');
       } else if (a.type === 'ADD_TUNING_CHANGE') {
-        await tuningService.addChange({
+        const result = await tuningService.addChange({
           scooterId: activeScooter.id,
           part: String(a.data.part ?? 'Wijziging'),
           oldValue: (a.data.old_value as string | null) ?? null,
           newValue: (a.data.new_value as string | null) ?? null,
           notes: (a.data.notes as string | null) ?? null,
         });
-        Alert.alert('Opgeslagen', 'Tuningwijziging geregistreerd.');
+        if (result === 'queued') {
+          setQueuedNote(
+            'Tuningwijziging lokaal bewaard — nog niet verzonden. Zodra je online bent gaat hij automatisch naar de server.',
+          );
+        } else {
+          setQueuedNote(null);
+          Alert.alert('Opgeslagen', 'Tuningwijziging geregistreerd.');
+        }
       } else if (a.type === 'CREATE_REMINDER') {
         await maintenanceService.registerMaintenance({
           scooterId: activeScooter.id,
@@ -161,12 +170,19 @@ export default function ChatDetailScreen() {
         });
         Alert.alert('Opgeslagen', 'Herinnering als notitie opgeslagen.');
       } else if (a.type === 'SAVE_NOTE') {
-        await tuningService.addChange({
+        const result = await tuningService.addChange({
           scooterId: activeScooter.id,
           part: 'Notitie',
           notes: String(a.data.note ?? ''),
         });
-        Alert.alert('Opgeslagen', 'Notitie opgeslagen bij tuninggeschiedenis.');
+        if (result === 'queued') {
+          setQueuedNote(
+            'Notitie lokaal bewaard — nog niet verzonden. Zodra je online bent gaat hij automatisch naar de server.',
+          );
+        } else {
+          setQueuedNote(null);
+          Alert.alert('Opgeslagen', 'Notitie opgeslagen bij tuninggeschiedenis.');
+        }
       } else if (a.type === 'OPEN_DIAGNOSIS') {
         // Diagnosedetail bestaat als chat-antwoord; hier alleen bevestiging.
         Alert.alert('Geopend', 'Dit record zit al in het antwoord hierboven.');
@@ -248,6 +264,8 @@ export default function ChatDetailScreen() {
               </PressableScale>
             ))}
         </View>
+
+        {queuedNote ? <Text style={styles.queuedNote}>{queuedNote}</Text> : null}
 
         <View style={styles.inputRow}>
           <TextInput
@@ -348,6 +366,14 @@ const styles = StyleSheet.create({
     paddingVertical: 6,
   },
   miniChipText: { color: colors.text, fontSize: 12.5 },
+  queuedNote: {
+    color: colors.warning,
+    fontFamily: fonts.body,
+    fontSize: 12.5,
+    lineHeight: 18,
+    paddingHorizontal: spacing.l,
+    paddingTop: spacing.s,
+  },
   inputRow: {
     flexDirection: 'row',
     alignItems: 'flex-end',
