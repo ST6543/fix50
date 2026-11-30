@@ -14,6 +14,8 @@
 import { Platform } from 'react-native';
 import * as SQLite from 'expo-sqlite';
 import { supabase } from '@/lib/supabase';
+import { logAppError } from '@/lib/error-log';
+import { isOfflineError } from './api';
 
 const isWeb = Platform.OS === 'web';
 
@@ -244,7 +246,12 @@ export async function flushRunLinks(): Promise<number> {
         continue;
       }
       linked += 1;
-    } catch {
+    } catch (err) {
+      // Offline is verwacht: de koppeling wacht gewoon op de volgende poging.
+      // Een echte fout (rechten, ongeldige data) moet wél zichtbaar worden.
+      if (!isOfflineError(err)) {
+        logAppError(err, 'Syncwachtrij', 'koppeling meting ↔ sproeierwissel');
+      }
       remaining.push(link);
     }
   }
@@ -361,8 +368,13 @@ export async function flushSyncQueue(): Promise<SyncFlushResult> {
       await sendQueuedRow(row, payload);
       await removeQueuedRow(row.id);
       synced += 1;
-    } catch {
+    } catch (err) {
       failed += 1;
+      // Een rij die offline blijft staan is normaal; een rij die de server
+      // weigert (RLS, validatie, onbekende tabel) is een echte fout.
+      if (!isOfflineError(err)) {
+        logAppError(err, 'Syncwachtrij', `rij ${row.row_id} (${row.table_name})`);
+      }
     }
   }
 

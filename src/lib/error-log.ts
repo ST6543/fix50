@@ -36,9 +36,22 @@ function messageOf(error: unknown): string {
 }
 
 /**
+ * Optionele doorgeefluik naar een crashdienst of server. Wordt door
+ * `initErrorReporting` gezet en mag nooit gooien.
+ */
+export type ErrorReporter = (entry: LoggedAppError) => void;
+
+let reporter: ErrorReporter | null = null;
+
+/** Koppelt (of verwijdert met null) de rapporteur. Idempotent. */
+export function setErrorReporter(fn: ErrorReporter | null): void {
+  reporter = fn;
+}
+
+/**
  * Logt de fout met schermnaam. Geeft het logrecord terug zodat de aanroeper
  * het kan tonen of doorsturen. `console.error` blijft de zichtbare uitgang in
- * development; later kan hier een crashdienst aan worden gehangen.
+ * development; de rapporteur (indien gezet) stuurt de melding door.
  */
 export function logAppError(error: unknown, screen: string, context?: string): LoggedAppError {
   const entry: LoggedAppError = {
@@ -56,6 +69,14 @@ export function logAppError(error: unknown, screen: string, context?: string): L
     `[FIX50] ${entry.screen}${entry.context ? ` (${entry.context})` : ''}: ${entry.message}`,
     error,
   );
+
+  // Een fout in de rapporteur mag het loggen nooit blokkeren.
+  try {
+    reporter?.(entry);
+  } catch {
+    // negeren
+  }
+
   return entry;
 }
 

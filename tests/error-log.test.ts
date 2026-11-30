@@ -4,6 +4,7 @@ import {
   ERROR_LOG_LIMIT,
   logAppError,
   recentAppErrors,
+  setErrorReporter,
 } from '@/lib/error-log';
 
 let spy: jest.SpyInstance;
@@ -14,6 +15,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  setErrorReporter(null);
   spy.mockRestore();
 });
 
@@ -60,5 +62,30 @@ describe('logAppError', () => {
     clearAppErrors();
 
     expect(recentAppErrors()).toHaveLength(0);
+  });
+
+  it('geeft het logrecord door aan de rapporteur', () => {
+    const reporter = jest.fn();
+    setErrorReporter(reporter);
+
+    logAppError(new Error('naar de server'), 'PDF-export', 'delen');
+
+    expect(reporter).toHaveBeenCalledTimes(1);
+    expect(reporter.mock.calls[0]![0]).toMatchObject({
+      screen: 'PDF-export',
+      message: 'naar de server',
+      context: 'delen',
+    });
+  });
+
+  it('blijft loggen als de rapporteur zelf gooit', () => {
+    setErrorReporter(() => {
+      throw new Error('rapporteur kapot');
+    });
+
+    const entry = logAppError(new Error('toch gelogd'), 'Home');
+
+    expect(entry.message).toBe('toch gelogd');
+    expect(recentAppErrors()[0]!.message).toBe('toch gelogd');
   });
 });

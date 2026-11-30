@@ -6,7 +6,8 @@
  * rate limit, fout) blijven stíl: de signaalkaart op Home toont dan gewoon de
  * vaste deterministische teksten — nooit een leeg scherm, nooit ingezonden ruis.
  */
-import { AppError } from './api';
+import { AppError, isOfflineError } from './api';
+import { logAppError } from '@/lib/error-log';
 import { supabase } from '@/lib/supabase';
 import { env } from '@/lib/env';
 import type { UUID } from '@/types';
@@ -53,13 +54,15 @@ export async function fetchAiVerwoording(
         })),
       }),
     });
-  } catch {
-    // Offline / netwerkfout: val gerust terug op de vaste teksten.
+  } catch (err) {
+    // Offline is verwacht en hoeft geen melding; een andere netwerkfout wel.
+    if (!isOfflineError(err)) logAppError(err, 'AI-verwoording', 'netwerk');
     return null;
   }
 
   if (!res.ok) {
-    // Rate limit of backend-fout: bewust stille fallback.
+    // Rate limit of backend-fout: de app valt stil terug, wij willen het weten.
+    logAppError(new Error(`ai-insights gaf ${res.status}`), 'AI-verwoording', 'http');
     return null;
   }
 
@@ -75,7 +78,8 @@ export async function fetchAiVerwoording(
         typeof r?.title === 'string' &&
         typeof r?.detail === 'string',
     );
-  } catch {
+  } catch (err) {
+    logAppError(err, 'AI-verwoording', 'antwoord lezen');
     return null;
   }
 }

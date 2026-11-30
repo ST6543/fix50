@@ -22,6 +22,12 @@ import { AppDataProvider } from '@/hooks/useAppData';
 import { colors } from '@/theme';
 import { Loading } from '@/components/ui';
 import ErrorBoundary from '@/components/error-boundary';
+import { initErrorReporting, installGlobalErrorHandler } from '@/services/error-reporting';
+
+// Fouten uit de app gaan naar error_reports (zie lib/error-log) en onafgevangen
+// fouten buiten React komen in dezelfde log terecht.
+initErrorReporting();
+installGlobalErrorHandler();
 
 function Gate() {
   const { loading } = useAuth();

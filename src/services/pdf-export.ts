@@ -25,6 +25,7 @@ import {
 } from '@/lib/invoice-snapshot';
 import { registerInvoice } from '@/services/invoices';
 import { photoUrl } from '@/services/scooters';
+import { logAppError } from '@/lib/error-log';
 import { computeFuelStats } from '@/services/fuel';
 import { listFuelLogs } from '@/services/fuel';
 import {
@@ -51,12 +52,14 @@ async function fetchPhotoDataUri(url: string): Promise<string | null> {
     const res = await fetch(url);
     if (!res.ok) {
       console.warn(`[pdf-export] Fotofetch ${res.status} voor ${url}`);
+      logAppError(new Error(`Fotofetch gaf ${res.status}`), 'PDF-export', 'foto ophalen');
       return null;
     }
     const bytes = new Uint8Array(await res.arrayBuffer());
     return `data:${detectImageMime(bytes)};base64,${bytesToBase64(bytes)}`;
   } catch (err) {
     console.warn(`[pdf-export] Fotofetch mislukt voor ${url}:`, err instanceof Error ? err.message : err);
+    logAppError(err, 'PDF-export', 'foto ophalen');
     return null;
   }
 }
@@ -398,6 +401,7 @@ async function renderAndShare(html: string, fileName: string): Promise<void> {
     );
   } catch (err) {
     console.error('[pdf-export] printToFileAsync mislukt', err);
+    logAppError(err, 'PDF-export', 'PDF renderen');
     throw new Error(
       `PDF-rendering mislukt${err instanceof Error ? `: ${err.message}` : ''}`,
     );
@@ -433,6 +437,7 @@ async function renderAndShare(html: string, fileName: string): Promise<void> {
   } catch (err) {
     if (isShareCancel(err)) return;
     console.error('[pdf-export] shareAsync mislukt', err);
+    logAppError(err, 'PDF-export', 'delen');
     // Fallback 1: originele print-URI (werkt in ontwikkel-/productie-builds).
     if (uri !== originalUri) {
       try {
