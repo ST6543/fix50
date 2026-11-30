@@ -27,7 +27,41 @@ function friendlyStorageError(message: string): string {
   return 'Foto-uploaden mislukt. Probeer het opnieuw.';
 }
 
-/** Uploadt naar de publieke fotobucket: {user_id}/{prefix}-{timestamp}.{ext}. */
+/**
+ * Pad binnen de fotobucket uit een opgeslagen waarde: een kaal pad of een
+ * (oudere) publieke URL. Rijen van vóór de privacywijziging kunnen nog een
+ * volledige URL bevatten; die blijven zo leesbaar.
+ */
+export function photoPath(value: string | null | undefined): string | null {
+  if (!value) return null;
+  const marker = '/storage/v1/object/';
+  const at = value.indexOf(marker);
+  if (at === -1) return value;
+  // .../object/public/<bucket>/<pad> of .../object/sign/<bucket>/<pad>?token=…
+  const segments = value.slice(at + marker.length).split('/');
+  const path = segments.slice(2).join('/').split('?')[0];
+  return path ? decodeURIComponent(path) : null;
+}
+
+/**
+ * Tijdelijke lees-URL voor een foto. De bucket is privé, dus de app tekent zelf
+ * een URL die na een uur vervalt. Er staat dus nooit een bruikbare URL in de
+ * database: alleen het pad.
+ */
+export async function photoUrl(
+  value: string | null | undefined,
+  ttlSeconds = 3600,
+): Promise<string | null> {
+  const path = photoPath(value);
+  if (!path) return null;
+  const { data, error } = await supabase.storage
+    .from(PHOTO_BUCKET)
+    .createSignedUrl(path, ttlSeconds);
+  if (error || !data?.signedUrl) return null;
+  return data.signedUrl;
+}
+
+/** Uploadt naar de privé-fotobucket: {user_id}/{prefix}-{timestamp}.{ext}. */
 async function uploadPhoto(photo: PhotoPayload, namePrefix: string): Promise<string> {
   const { data: user } = await supabase.auth.getUser();
   if (!user.user) throw new AppError('Log eerst in om een foto te uploaden.');
@@ -37,8 +71,8 @@ async function uploadPhoto(photo: PhotoPayload, namePrefix: string): Promise<str
     .from(PHOTO_BUCKET)
     .upload(path, base64ToBytes(photo.base64), { contentType: photo.mime, upsert: true });
   if (error) throw new AppError(friendlyStorageError(error.message));
-  const { data } = supabase.storage.from(PHOTO_BUCKET).getPublicUrl(path);
-  return data.publicUrl;
+  // Het pad gaat de database in; bij het tonen maakt de app er een signed URL van.
+  return path;
 }
 
 /** Profielfoto (profiles.avatar_url) bijwerken. */

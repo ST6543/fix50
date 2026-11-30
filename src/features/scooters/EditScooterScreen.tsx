@@ -60,6 +60,30 @@ export default function EditScooterScreen() {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [photoSrc, setPhotoSrc] = useState<string | null>(null);
+
+  /** De bucket is privé: per foto-pad een tijdelijke signed URL tekenen. */
+  useEffect(() => {
+    let cancelled = false;
+    const stored = editing?.image_url;
+    if (!stored) {
+      setPhotoSrc(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    scootersService
+      .photoUrl(stored)
+      .then((url) => {
+        if (!cancelled) setPhotoSrc(url);
+      })
+      .catch(() => {
+        if (!cancelled) setPhotoSrc(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [editing?.image_url]);
 
   /** Foto kiezen/maken en direct uploaden → scooter + profiel + PDF-dossiers. */
   async function pickPhoto(source: 'camera' | 'library') {
@@ -240,8 +264,8 @@ export default function EditScooterScreen() {
         <SectionTitle>Scooterfoto</SectionTitle>
         <Card>
           <View style={styles.photoRow}>
-            {editing?.image_url ? (
-              <Image source={{ uri: editing.image_url }} style={styles.photo} resizeMode="cover" />
+            {photoSrc ? (
+              <Image source={{ uri: photoSrc }} style={styles.photo} resizeMode="cover" />
             ) : (
               <View style={[styles.photo, styles.photoPlaceholder]}>
                 <MotoIcon size={28} color={colors.textMuted} />

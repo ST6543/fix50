@@ -24,6 +24,7 @@ import {
   type InvoiceRegisterEntry,
 } from '@/lib/invoice-snapshot';
 import { registerInvoice } from '@/services/invoices';
+import { photoUrl } from '@/services/scooters';
 import { computeFuelStats } from '@/services/fuel';
 import { listFuelLogs } from '@/services/fuel';
 import {
@@ -61,6 +62,22 @@ async function fetchPhotoDataUri(url: string): Promise<string | null> {
 }
 
 /**
+ * Opgeslagen foto (pad of oude URL) → data-URI. Bij een privé-bucket levert de
+ * opslag alleen een tijdelijke signed URL, dus die tekenen we hier eerst. De
+ * cache staat op de opgeslagen waarde, niet op de URL met zijn token.
+ */
+async function photoValueDataUri(value: string | null | undefined): Promise<string | null> {
+  if (!value) return null;
+  const cached = photoCache.get(value);
+  if (cached) return cached;
+  const signed = await photoUrl(value);
+  if (!signed) return null;
+  const dataUri = await fetchPhotoDataUri(signed);
+  if (dataUri) photoCache.set(value, dataUri);
+  return dataUri;
+}
+
+/**
  * Scooterfoto → data-URI voor de PDF. Lukt de scooterfoto niet of bestaat
  * hij niet, dan valt het document terug op de profielfoto (die bij elke
  * scooterfoto-upload óók wordt gezet). Lukt ook dat niet: dossier zonder
@@ -70,22 +87,12 @@ async function photoDataUri(
   url: string | null | undefined,
   fallbackUrl?: string | null,
 ): Promise<string | null> {
-  if (url) {
-    const cached = photoCache.get(url);
-    const direct = cached ?? (await fetchPhotoDataUri(url));
-    if (direct) {
-      if (!cached) photoCache.set(url, direct);
-      return direct;
-    }
-  }
-  if (fallbackUrl) {
-    const cachedFallback = photoCache.get(fallbackUrl);
-    const fallback = cachedFallback ?? (await fetchPhotoDataUri(fallbackUrl));
-    if (fallback) {
-      if (!cachedFallback) photoCache.set(fallbackUrl, fallback);
-      console.log('[pdf-export] Scooterfoto niet beschikbaar — profielfoto als fallback gebruikt.');
-      return fallback;
-    }
+  const direct = await photoValueDataUri(url);
+  if (direct) return direct;
+  const fallback = await photoValueDataUri(fallbackUrl);
+  if (fallback) {
+    console.log('[pdf-export] Scooterfoto niet beschikbaar — profielfoto als fallback gebruikt.');
+    return fallback;
   }
   return null;
 }

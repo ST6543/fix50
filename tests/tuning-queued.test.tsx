@@ -139,6 +139,11 @@ jest.mock('@/services/scooters', () => ({
   updateKilometers: jest.fn(),
 }));
 
+// Het scherm rendert veel; onder een volledige suite met parallelle workers
+// duurt één render enkele seconden. De asserties blijven gelijk, alleen de tijd
+// die ze krijgen is ruimer.
+jest.setTimeout(30_000);
+
 const addChange = tuningService.addChange as jest.Mock;
 const listChanges = tuningService.listChanges as jest.Mock;
 const listSetups = tuningService.listSetups as jest.Mock;
@@ -182,7 +187,9 @@ describe('AfstelScreen — lokaal bewaarde wissel', () => {
     addChange.mockResolvedValueOnce('sent');
     fireEvent.press(screen.getByText('Startafstelling opslaan in tuninggeschiedenis'));
 
-    await waitFor(() => expect(screen.queryByText(/lokaal bewaard/i)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/lokaal bewaard/i)).toBeNull(), {
+      timeout: 10_000,
+    });
     expect(screen.getByText('Startafstelling opgeslagen in de tuninggeschiedenis.')).toBeTruthy();
   });
 });

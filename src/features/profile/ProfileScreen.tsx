@@ -1,5 +1,5 @@
 /** Profiel — account (met profielfoto), snelkoppelingen, uitloggen. */
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
@@ -31,6 +31,30 @@ export default function ProfileScreen() {
   const { activeScooter, reload } = useScooters();
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
+  const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
+
+  /** De bucket is privé: per profielfoto-pad een tijdelijke signed URL tekenen. */
+  useEffect(() => {
+    let cancelled = false;
+    const stored = profile?.avatar_url;
+    if (!stored) {
+      setAvatarSrc(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    scootersService
+      .photoUrl(stored)
+      .then((url) => {
+        if (!cancelled) setAvatarSrc(url);
+      })
+      .catch(() => {
+        if (!cancelled) setAvatarSrc(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [profile?.avatar_url]);
 
   /** Profielfoto wijzigen: gekoppelde scooterfoto (ook op de PDF's) of los. */
   async function changeAvatar(source: 'camera' | 'library') {
@@ -104,8 +128,8 @@ export default function ProfileScreen() {
             disabled={photoBusy}
             style={({ pressed }) => [styles.avatarWrap, pressed && { opacity: 0.85 }]}
           >
-            {profile?.avatar_url ? (
-              <Image source={{ uri: profile.avatar_url }} style={styles.avatarImage} resizeMode="cover" />
+            {avatarSrc ? (
+              <Image source={{ uri: avatarSrc }} style={styles.avatarImage} resizeMode="cover" />
             ) : (
               <View style={styles.avatar}>
                 <UserIcon size={34} color={colors.primary} />
