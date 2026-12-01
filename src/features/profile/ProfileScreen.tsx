@@ -6,7 +6,7 @@ import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import type { AppNav } from '@/navigation/types';
 
-import { Badge, Button, Card, SectionTitle } from '@/components/ui';
+import { Badge, Button, Card, PageHeadline, SectionTitle } from '@/components/ui';
 import { BellIcon, CameraIcon, ChevronRightIcon, GearIcon, LockIcon, MotoIcon, UserIcon } from '@/components/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useScooters } from '@/hooks/useScooters';
@@ -119,35 +119,47 @@ export default function ProfileScreen() {
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content}>
+        <PageHeadline eyebrow="Jouw account" title="Profiel" />
+
         {/* Persoonlijke kaart: foto, naam en de feiten die de app écht kent. */}
         <Card style={styles.profileCard}>
-          <Pressable
-            accessibilityRole="imagebutton"
-            accessibilityLabel="Profielfoto wijzigen"
-            onPress={pickAvatarSource}
-            disabled={photoBusy}
-            style={({ pressed }) => [styles.avatarWrap, pressed && { opacity: 0.85 }]}
-          >
-            {avatarSrc ? (
-              <Image source={{ uri: avatarSrc }} style={styles.avatarImage} resizeMode="cover" />
-            ) : (
-              <View style={styles.avatar}>
-                <UserIcon size={34} color={colors.primary} />
+          <View style={styles.profileRow}>
+            <Pressable
+              accessibilityRole="imagebutton"
+              accessibilityLabel="Profielfoto wijzigen"
+              onPress={pickAvatarSource}
+              disabled={photoBusy}
+              style={({ pressed }) => [styles.avatarWrap, pressed && { opacity: 0.85 }]}
+            >
+              {avatarSrc ? (
+                <Image source={{ uri: avatarSrc }} style={styles.avatarImage} resizeMode="cover" />
+              ) : (
+                <View style={styles.avatar}>
+                  <UserIcon size={34} color={colors.textMuted} />
+                </View>
+              )}
+              <View style={styles.avatarCam}>
+                <CameraIcon size={13} color={colors.textMuted} />
               </View>
-            )}
-            <View style={styles.avatarCam}>
-              <CameraIcon size={13} color={colors.onPrimary} />
+            </Pressable>
+            <View style={styles.profileText}>
+              <Text style={styles.name} numberOfLines={1}>
+                {profile?.display_name ?? 'Scooterrijder'}
+              </Text>
+              <Text style={styles.email} numberOfLines={1}>
+                {session?.user?.email ?? ''}
+              </Text>
+              <View style={styles.profileMeta}>
+                {activeScooter ? (
+                  <Badge label={activeScooter.name} tone="neutral" dot />
+                ) : (
+                  <Badge label="Nog geen scooter" tone="neutral" />
+                )}
+                {memberSince(profile) ? (
+                  <Badge label={memberSince(profile) as string} tone="neutral" />
+                ) : null}
+              </View>
             </View>
-          </Pressable>
-          <Text style={styles.name}>{profile?.display_name ?? 'Scooterrijder'}</Text>
-          <Text style={styles.email}>{session?.user?.email ?? ''}</Text>
-          <View style={styles.profileMeta}>
-            {activeScooter ? (
-              <Badge label={activeScooter.name} tone="info" dot />
-            ) : (
-              <Badge label="Nog geen scooter" tone="neutral" />
-            )}
-            {memberSince(profile) ? <Badge label={memberSince(profile) as string} tone="neutral" /> : null}
           </View>
         </Card>
 
@@ -179,21 +191,23 @@ export default function ProfileScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: {
-    padding: spacing.l,
+    padding: spacing.xl,
     paddingBottom: spacing.xxl,
     gap: spacing.s,
     width: '100%',
     maxWidth: 720,
     alignSelf: 'center',
   },
-  profileCard: { alignItems: 'center', paddingVertical: spacing.xl },
-  avatarWrap: { alignSelf: 'center', marginBottom: spacing.m },
+  profileCard: { paddingVertical: spacing.l },
+  profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.l },
+  profileText: { flex: 1 },
+  avatarWrap: {},
   avatarImage: {
-    width: 84,
-    height: 84,
+    width: 76,
+    height: 76,
     borderRadius: radii.xl,
     borderWidth: 1,
-    borderColor: colors.primaryBorder,
+    borderColor: colors.borderSoft,
   },
   avatarCam: {
     position: 'absolute',
@@ -202,19 +216,19 @@ const styles = StyleSheet.create({
     width: 26,
     height: 26,
     borderRadius: 13,
-    backgroundColor: colors.primary,
+    backgroundColor: colors.surfaceHigh,
     alignItems: 'center',
     justifyContent: 'center',
     borderWidth: 2,
     borderColor: colors.background,
   },
   avatar: {
-    width: 84,
-    height: 84,
+    width: 76,
+    height: 76,
     borderRadius: radii.xl,
-    backgroundColor: colors.primarySubtle,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: colors.primaryBorder,
+    borderColor: colors.borderSoft,
     alignItems: 'center',
     justifyContent: 'center',
   },
@@ -222,14 +236,13 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.displayBold,
     fontWeight: '700',
-    fontSize: 21,
+    fontSize: 20,
     letterSpacing: -0.4,
   },
   email: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, marginTop: 3 },
   profileMeta: {
     flexDirection: 'row',
     flexWrap: 'wrap',
-    justifyContent: 'center',
     gap: spacing.s,
     marginTop: spacing.m,
   },

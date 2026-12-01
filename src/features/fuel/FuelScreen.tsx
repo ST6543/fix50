@@ -12,6 +12,7 @@ import {
   IconTile,
   Input,
   LoadError,
+  PageHeadline,
   SkeletonScreen,
 } from '@/components/ui';
 import { CameraIcon, DropletIcon, ImageIcon, PlusIcon, SendIcon } from '@/components/icons';
@@ -237,6 +238,12 @@ export default function FuelScreen() {
       keyboardShouldPersistTaps="handled"
       ListHeaderComponent={
         <View>
+          {/* Kop zonder de tabnaam te herhalen: het segment heet al "Tankbeurten". */}
+          <PageHeadline
+            eyebrow="Verbruik en kosten"
+            title="Tankboek"
+            sub="Elke beurt erbij en je ziet wat je scooter echt verbruikt — als 1 op X."
+          />
           {queuedNote ? <Text style={styles.queuedNote}>{queuedNote}</Text> : null}
           {/* Statistiek */}
           <Card style={styles.statsCard}>
@@ -295,7 +302,8 @@ export default function FuelScreen() {
               {/* Teller-scan: foto van de kilometerstand vult het km-veld (fase D). */}
               <Button
                 label="Foto van km-stand"
-                icon={<CameraIcon size={16} color={colors.onPrimary} />}
+                variant="secondary"
+                icon={<CameraIcon size={16} color={colors.text} />}
                 onPress={() => handleOdometerScan('camera')}
                 loading={kmScanBusy}
                 style={styles.scanBtn}
@@ -388,8 +396,8 @@ export default function FuelScreen() {
             delayLongPress={400}
           >
             <Card style={styles.row}>
-              <IconTile tone="primary" size={36} radius={10}>
-                <DropletIcon size={17} color={colors.primary} />
+              <IconTile tone="neutral" size={36} radius={10}>
+                <DropletIcon size={17} color={colors.textMuted} />
               </IconTile>
               <View style={{ flex: 1 }}>
                 <Text style={styles.rowTitle}>
@@ -431,7 +439,7 @@ const styles = StyleSheet.create({
     lineHeight: 18,
     marginBottom: spacing.s,
   },
-  list: { padding: spacing.l, paddingBottom: spacing.xxl },
+  list: { padding: spacing.xl, paddingBottom: spacing.xxl },
   statsCard: { gap: spacing.m },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   statValue: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, letterSpacing: -0.3, marginTop: 2 },

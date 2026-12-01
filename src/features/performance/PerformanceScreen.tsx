@@ -5,7 +5,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
 
-import { Badge, Button, Card, EmptyState, IconTile, SectionTitle, SkeletonScreen } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  IconTile,
+  PageHeadline,
+  SectionTitle,
+  SkeletonScreen,
+} from '@/components/ui';
 import { SpeedChart } from '@/components/charts';
 import { FadeInView } from '@/components/motion';
 import { AlertCircleIcon, FlagIcon, GaugeIcon, ShieldIcon, TimerIcon, TrendingUpIcon } from '@/components/icons';
@@ -13,7 +22,7 @@ import * as perfService from '@/services/performance';
 import { useScooters } from '@/hooks/useScooters';
 import { usePerformanceData } from '@/hooks/useAppData';
 import { formatDistance, formatSeconds, formatSpeed, timeAgo } from '@/lib/format';
-import { colors, fonts, spacing, typography } from '@/theme';
+import { colors, fonts, radii, spacing, typography } from '@/theme';
 
 type Nav = AppNav;
 
@@ -37,11 +46,18 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
   return (
     <SafeAreaView style={styles.safe} edges={embedded ? [] : ['top']}>
       <ScrollView contentContainerStyle={styles.content}>
+        {/* Kop zonder de tabnaam te herhalen: het segment heet al "GPS-test". */}
+        <PageHeadline
+          eyebrow="Op een veilige plek"
+          title="Sprintmetingen"
+          sub="Meet 0–50, 0–80 en topsnelheid — als indicatie, niet als labwaarde."
+        />
+
         {/* Veiligheidsstrip */}
         <FadeInView>
           <Card style={styles.safety}>
-            <IconTile tone="primary" size={30} radius={9}>
-              <AlertCircleIcon size={16} color={colors.primary} />
+            <IconTile tone="neutral" size={30} radius={9}>
+              <AlertCircleIcon size={16} color={colors.textMuted} />
             </IconTile>
             <Text style={styles.safetyText}>
               <Text style={styles.safetyStrong}>Veiligheid eerst: </Text>
@@ -57,7 +73,7 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
               <View style={styles.bentoCell}>
                 <View style={styles.bentoHead}>
                   <Text style={typography.eyebrow}>0–50 km/u</Text>
-                  <TimerIcon size={13} color={colors.primary} />
+                  <TimerIcon size={13} color={colors.textMuted} />
                 </View>
                 <Text style={styles.bentoValue}>{best50 ? formatSeconds(best50.t0_50_s, 1) : '--.-'}</Text>
                 <Text style={styles.bentoSub}>persoonlijk record</Text>
@@ -73,7 +89,7 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
               <View style={styles.bentoCell}>
                 <View style={styles.bentoHead}>
                   <Text style={typography.eyebrow}>Top</Text>
-                  <GaugeIcon size={13} color={colors.primary} />
+                  <GaugeIcon size={13} color={colors.textMuted} />
                 </View>
                 <Text style={styles.bentoValue}>{bestTop ? formatSpeed(bestTop.max_speed_kmh).replace(' km/h', '') : '—'}</Text>
                 <Text style={styles.bentoSub}>km/u piek</Text>
@@ -169,7 +185,7 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.l, paddingBottom: spacing.xxl, gap: spacing.m },
+  content: { padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.m },
   safety: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.m },
   safetyText: { flex: 1, color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, lineHeight: 17 },
   safetyStrong: { color: colors.text, fontFamily: fonts.bodySemiBold, fontWeight: '600' },
@@ -178,17 +194,17 @@ const styles = StyleSheet.create({
     flex: 1,
     backgroundColor: colors.surface,
     borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 12,
+    borderColor: colors.borderSoft,
+    borderRadius: radii.l,
     padding: spacing.m,
   },
   bentoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   bentoValue: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, marginTop: 4, letterSpacing: -0.3 },
   bentoMuted: { color: colors.textMuted },
-  bentoSub: { color: colors.primary, fontFamily: fonts.display, fontSize: 12, fontWeight: '600', marginTop: 2, letterSpacing: 0.3 },
+  bentoSub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5, marginTop: 2 },
   curve: { gap: spacing.s },
   curveHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  curveTag: { color: colors.primary, fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600', letterSpacing: 0.4 },
+  curveTag: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600', letterSpacing: 0.4 },
   note: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, lineHeight: 17 },
   runCard: { marginBottom: 0 },
   runRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
