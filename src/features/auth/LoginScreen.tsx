@@ -14,11 +14,25 @@ import type { RootStackParamList } from '@/navigation/types';
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
 
 export default function LoginScreen({ navigation }: Props) {
-  const { signIn } = useAuth();
+  const { signIn, signInWithGoogle } = useAuth();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [googleBusy, setGoogleBusy] = useState(false);
+
+  async function handleGoogle() {
+    setError(null);
+    setGoogleBusy(true);
+    try {
+      await signInWithGoogle();
+      // De browser opent; de sessie komt daarna binnen via de redirect.
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Inloggen met Google mislukt.');
+    } finally {
+      setGoogleBusy(false);
+    }
+  }
 
   async function handleLogin() {
     setError(null);
@@ -49,6 +63,18 @@ export default function LoginScreen({ navigation }: Props) {
 
           <Card style={styles.card}>
             <Eyebrow style={{ marginBottom: spacing.l }}>Welkom terug</Eyebrow>
+            <Button
+              label="Doorgaan met Google"
+              variant="secondary"
+              onPress={handleGoogle}
+              loading={googleBusy}
+              disabled={busy}
+            />
+            <View style={styles.divider}>
+              <View style={styles.dividerLine} />
+              <Text style={styles.dividerText}>of met je e-mailadres</Text>
+              <View style={styles.dividerLine} />
+            </View>
             <Input
               label="E-mailadres"
               value={email}
@@ -68,7 +94,13 @@ export default function LoginScreen({ navigation }: Props) {
               placeholder="••••••••"
             />
             {error ? <ErrorText>{error}</ErrorText> : null}
-            <Button label="Inloggen" onPress={handleLogin} loading={busy} style={{ marginTop: spacing.s }} />
+            <Button
+              label="Inloggen"
+              onPress={handleLogin}
+              loading={busy}
+              disabled={googleBusy}
+              style={{ marginTop: spacing.s }}
+            />
             <Button
               label="Account aanmaken"
               variant="secondary"
@@ -116,4 +148,12 @@ const styles = StyleSheet.create({
     lineHeight: 20,
   },
   card: { padding: spacing.xl },
+  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.l },
+  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
+  dividerText: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    marginHorizontal: spacing.s,
+  },
 });

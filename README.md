@@ -115,6 +115,16 @@ Dit zet alle 7 migrations neer:
 
 **RLS is overal aan**: gebruikers zien en muteren uitsluitend hun eigen rijen; diagnose-tabellen zijn read-only voor ingelogde gebruikers.
 
+### Inloggen met Google
+
+De knop "Doorgaan met Google" op het inlogscherm gebruikt Supabase OAuth met PKCE. Eenmalig instellen:
+
+1. **Google Cloud Console** → APIs & Services → Credentials → *Create OAuth client ID* (type **Web application**). Authorized redirect URI: `https://gdjargpxcdgciusycyya.supabase.co/auth/v1/callback`.
+2. **Supabase** → Authentication → Providers → **Google**: Client ID en Client secret invullen en de provider aanzetten.
+3. **Supabase** → Authentication → URL Configuration → Redirect URLs: voeg `fix50://auth-callback` toe (builds) en `exp://**` (Expo Go).
+
+Zonder stap 1–3 meldt de app "Inloggen met Google is nog niet ingesteld op de server." Wie met Google binnenkomt krijgt automatisch een profiel (naam = het deel vóór de @, aan te passen in Profiel).
+
 ## 3. Diagnosedata (Excel) importeren
 
 De bron staat in `scripts/data/Diagonose Fix50.xlsx` (464 diagnose-rijen, 26 onderhoudsitems). Import is **idempotent** op `content_hash` — opnieuw importeren maakt geen duplicaten.

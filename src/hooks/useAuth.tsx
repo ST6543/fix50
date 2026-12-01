@@ -1,5 +1,6 @@
 /** Auth-context: houdt sessie + profiel bij en stelt auth-acties beschikbaar. */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { Alert, Linking } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import * as authService from '@/services/auth';
@@ -12,6 +13,7 @@ interface AuthContextValue {
   loading: boolean;
   signUp: typeof authService.signUp;
   signIn: typeof authService.signIn;
+  signInWithGoogle: typeof authService.signInWithGoogle;
   signOut: () => Promise<void>;
   refreshProfile: () => Promise<void>;
 }
@@ -47,6 +49,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => sub.subscription.unsubscribe();
   }, [loadProfile]);
 
+  // Google-login komt terug via de eigen scheme (of exp:// in Expo Go). De
+  // sessie zetten we hier, zodat elk scherm hem meteen oppikt.
+  useEffect(() => {
+    let active = true;
+
+    async function handleUrl(url: string) {
+      try {
+        await authService.completeGoogleSignIn(url);
+      } catch (err) {
+        if (!active) return;
+        Alert.alert(
+          'Inloggen met Google mislukt',
+          err instanceof Error ? err.message : 'Probeer het opnieuw.',
+        );
+      }
+    }
+
+    const subscription = Linking.addEventListener('url', (event) => void handleUrl(event.url));
+    void Linking.getInitialURL().then((url) => {
+      if (url) void handleUrl(url);
+    });
+
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
+
   const value = useMemo<AuthContextValue>(
     () => ({
       session,
@@ -54,6 +84,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       loading,
       signUp: authService.signUp,
       signIn: authService.signIn,
+      signInWithGoogle: authService.signInWithGoogle,
       signOut: authService.signOut,
       refreshProfile: () => (session?.user ? loadProfile(session.user.id) : Promise.resolve()),
     }),
