@@ -211,8 +211,9 @@ const styles = StyleSheet.create({
   setupName: { color: colors.text, fontWeight: '700', fontSize: 16 },
   setupActions: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
   setupBtn: { flex: 1, minHeight: 40 },
-  navRow: { flexDirection: 'row', gap: spacing.s, marginBottom: spacing.l },
-  navBtn: { flex: 1 },
+  // Twee lange labels naast elkaar pasten niet naast elkaar op een smal scherm.
+  navRow: { gap: spacing.s, marginBottom: spacing.l },
+  navBtn: { alignSelf: 'stretch' },
   toolsCard: { paddingVertical: spacing.xs, paddingHorizontal: 0, overflow: 'hidden', marginBottom: spacing.l },
   toolRow: {
     flexDirection: 'row',

@@ -76,7 +76,9 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
                   <TimerIcon size={13} color={colors.textMuted} />
                 </View>
                 <Text style={styles.bentoValue}>{best50 ? formatSeconds(best50.t0_50_s, 1) : '--.-'}</Text>
-                <Text style={styles.bentoSub}>persoonlijk record</Text>
+                <Text style={styles.bentoSub} numberOfLines={1}>
+                  record
+                </Text>
               </View>
               <View style={styles.bentoCell}>
                 <View style={styles.bentoHead}>
@@ -84,7 +86,9 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
                   <TrendingUpIcon size={13} color={colors.textMuted} />
                 </View>
                 <Text style={[styles.bentoValue, !best80 && styles.bentoMuted]}>{best80 ? formatSeconds(best80.t0_80_s, 1) : '--.-'}</Text>
-                <Text style={styles.bentoSub}>{best80 ? 'persoonlijk record' : 'in afwachting'}</Text>
+                <Text style={styles.bentoSub} numberOfLines={1}>
+                  {best80 ? 'record' : 'nog geen'}
+                </Text>
               </View>
               <View style={styles.bentoCell}>
                 <View style={styles.bentoHead}>
@@ -92,7 +96,9 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
                   <GaugeIcon size={13} color={colors.textMuted} />
                 </View>
                 <Text style={styles.bentoValue}>{bestTop ? formatSpeed(bestTop.max_speed_kmh).replace(' km/h', '') : '—'}</Text>
-                <Text style={styles.bentoSub}>km/u piek</Text>
+                <Text style={styles.bentoSub} numberOfLines={1}>
+                  km/u piek
+                </Text>
               </View>
             </View>
           </FadeInView>

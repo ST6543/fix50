@@ -202,7 +202,8 @@ export default function AppNavigator() {
         ) : (
           <>
             <Stack.Screen name="Main" component={MainTabs} options={{ headerShown: false }} />
-            <Stack.Screen name="Account" component={ProfileScreen} options={{ title: 'Account' }} />
+            {/* Geen headertitel: het scherm zet zelf de grote kop "Profiel" neer. */}
+            <Stack.Screen name="Account" component={ProfileScreen} options={{ title: '' }} />
             <Stack.Screen name="Scooters" component={ScootersScreen} options={{ title: 'Mijn scooters' }} />
             <Stack.Screen name="ChatDetail" component={ChatDetailScreen} options={{ title: 'Diagnose-assistent' }} />
             <Stack.Screen name="ChatHistory" component={ChatHistoryScreen} options={{ title: 'Gesprekken' }} />

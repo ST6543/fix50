@@ -42,6 +42,6 @@ export default function WorkshopScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   banner: { marginHorizontal: spacing.xl, marginTop: spacing.s },
-  switchRow: { marginHorizontal: spacing.xl, marginTop: spacing.s, marginBottom: spacing.s },
+  switchRow: { marginHorizontal: spacing.m, marginTop: spacing.s, marginBottom: spacing.s },
   body: { flex: 1 },
 });

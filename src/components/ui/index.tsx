@@ -61,7 +61,7 @@ export function PageHeadline({
         ) : null}
         <Text style={typography.pageTitle}>{title}</Text>
         {sub ? (
-          <Text style={styles.pageSub} numberOfLines={2}>
+          <Text style={styles.pageSub} numberOfLines={3}>
             {sub}
           </Text>
         ) : null}
@@ -1065,14 +1065,17 @@ const styles = StyleSheet.create({
   },
   segment: {
     flex: 1,
+    // Nooit buiten de balk groeien: bij weinig ruimte krimpt het label mee.
+    minWidth: 0,
+    flexShrink: 1,
     minHeight: 40,
     borderRadius: radii.pill,
     justifyContent: 'center',
-    paddingHorizontal: spacing.m,
+    paddingHorizontal: 10,
   },
   segmentActive: { backgroundColor: colors.primarySubtle, borderWidth: 1, borderColor: colors.primaryBorder },
-  segmentInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7 },
-  segmentLabel: { fontFamily: fonts.display, fontSize: 13, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted },
+  segmentInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 0 },
+  segmentLabel: { fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted, flexShrink: 1 },
   segmentLabelActive: { color: colors.primary },
   chipRow: { paddingHorizontal: spacing.l, paddingVertical: spacing.s },
   slider: { marginTop: spacing.m },

@@ -7,7 +7,6 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import TuningScreen from '@/features/tuning/TuningScreen';
 import PerformanceScreen from '@/features/performance/PerformanceScreen';
 import FuelScreen from '@/features/fuel/FuelScreen';
-import { DropletIcon, GaugeIcon, SlidersIcon } from '@/components/icons';
 import { SegmentSwitch, TabHeader } from '@/components/ui';
 import SyncBanner from '@/components/SyncBanner';
 import { colors, spacing } from '@/theme';
@@ -24,10 +23,12 @@ export default function GarageScreen() {
     if (route.params?.segment) setSegment(route.params.segment);
   }, [route.params?.segment]);
 
+  // Zonder iconen: met drie labels naast elkaar hield "Tankbeurten" op een
+  // smal scherm geen ruimte over en werd het afgekapt.
   const segments = [
-    { key: 'tuning' as const, label: 'Tuning', icon: SlidersIcon },
-    { key: 'tankbeurten' as const, label: 'Tankbeurten', icon: DropletIcon },
-    { key: 'gpstest' as const, label: 'GPS-test', icon: GaugeIcon },
+    { key: 'tuning' as const, label: 'Tuning' },
+    { key: 'tankbeurten' as const, label: 'Tankbeurten' },
+    { key: 'gpstest' as const, label: 'GPS-test' },
   ];
 
   return (
@@ -52,6 +53,6 @@ export default function GarageScreen() {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   banner: { marginHorizontal: spacing.xl, marginTop: spacing.s },
-  switchRow: { marginHorizontal: spacing.xl, marginTop: spacing.s, marginBottom: spacing.s },
+  switchRow: { marginHorizontal: spacing.m, marginTop: spacing.s, marginBottom: spacing.s },
   body: { flex: 1 },
 });

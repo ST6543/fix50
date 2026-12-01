@@ -66,7 +66,7 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
             <PageHeadline
               eyebrow="Stap voor stap storingshulp"
               title="Diagnose-assistent"
-              sub='Beschrijf in gewone woorden wat er mis is. Bijvoorbeeld: "Mijn AM6 start wel maar valt meteen uit."'
+              sub='Beschrijf wat er mis is — bijvoorbeeld: "hij start wel, maar valt meteen uit".'
             />
           </FadeInView>
 

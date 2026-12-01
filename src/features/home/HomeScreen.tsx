@@ -194,7 +194,7 @@ export default function HomeScreen() {
                   <Text style={typography.eyebrowBrand} numberOfLines={1}>
                     {activeScooter.engine_type ?? 'Setup'}
                   </Text>
-                  <Text style={styles.heroTitle} numberOfLines={1}>
+                  <Text style={styles.heroTitle} numberOfLines={2}>
                     {[activeScooter.brand, activeScooter.model].filter(Boolean).join(' ') ||
                       activeScooter.name}
                   </Text>
@@ -254,7 +254,7 @@ export default function HomeScreen() {
                 >
                   <View style={styles.nextTaskText}>
                     <Text style={typography.eyebrow}>Volgende stap</Text>
-                    <Text style={styles.nextTaskTitle} numberOfLines={1}>
+                    <Text style={styles.nextTaskTitle} numberOfLines={2}>
                       {firstTask ? firstTask.item.name : 'Alles is bij'}
                     </Text>
                   </View>
@@ -526,25 +526,25 @@ const styles = StyleSheet.create({
     marginBottom: 18,
   },
   kmActionLabel: { color: colors.primary, fontFamily: fonts.display, fontSize: 12, fontWeight: '600' },
+  // Onder elkaar in plaats van naast elkaar: op een smal scherm hield de
+  // volgende stap anders maar een paar tekens breed over.
   heroFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.m,
+    gap: spacing.s,
     paddingTop: spacing.m,
     borderTopWidth: 1,
     borderTopColor: colors.borderSoft,
   },
-  heroFooterCell: { minWidth: 58 },
+  heroFooterCell: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s },
   heroFooterValue: {
     fontFamily: fonts.displayBold,
-    fontSize: 18,
+    fontSize: 17,
     fontWeight: '700',
     color: colors.text,
     letterSpacing: -0.3,
   },
-  heroFooterLabel: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11, marginTop: 1 },
-  heroFooterDivider: { width: 1, height: 30, backgroundColor: colors.borderSoft },
-  nextTask: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 44 },
+  heroFooterLabel: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5 },
+  heroFooterDivider: { height: 1, alignSelf: 'stretch', backgroundColor: colors.borderSoft },
+  nextTask: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 40 },
   nextTaskText: { flex: 1 },
   nextTaskTitle: {
     fontFamily: fonts.display,
@@ -552,6 +552,7 @@ const styles = StyleSheet.create({
     fontWeight: '600',
     color: colors.text,
     marginTop: 2,
+    lineHeight: 19,
   },
 
   // Lege staat

@@ -267,13 +267,13 @@ export default function FuelScreen() {
                 ) : null}
               </View>
             </View>
+            {/* Onder elkaar: naast elkaar werden de labels op smalle schermen afgekapt. */}
             {!formOpen ? (
-              <View style={{ flexDirection: 'row', gap: spacing.s, marginTop: spacing.xs }}>
+              <View style={styles.statsActions}>
                 <Button
                   label="Tankbeurt registreren"
                   icon={<PlusIcon size={16} color={colors.onPrimary} />}
                   onPress={() => setFormOpen(true)}
-                  style={{ flex: 1 }}
                 />
                 {logs.length > 0 ? (
                   <Button
@@ -282,7 +282,6 @@ export default function FuelScreen() {
                     icon={<SendIcon size={16} color={colors.text} />}
                     onPress={handleShare}
                     loading={sharing}
-                    style={{ flex: 1 }}
                   />
                 ) : null}
               </View>
@@ -441,6 +440,7 @@ const styles = StyleSheet.create({
   },
   list: { padding: spacing.xl, paddingBottom: spacing.xxl },
   statsCard: { gap: spacing.m },
+  statsActions: { gap: spacing.s, marginTop: spacing.xs },
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   statValue: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, letterSpacing: -0.3, marginTop: 2 },
   statSub: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5, marginTop: 2 },
