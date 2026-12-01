@@ -744,11 +744,28 @@ export function TabHeader({
   title,
   subtitle,
   right,
+  compact = false,
 }: {
   title: string;
   subtitle?: string;
   right?: React.ReactNode;
+  /**
+   * Kleine variant: de tabnaam als rustig label. Gebruik dit op tabbladen waar
+   * het scherm zelf al een grote PageHeadline zet, zodat er één grote kop is.
+   */
+  compact?: boolean;
 }) {
+  if (compact) {
+    return (
+      <View style={styles.tabHeaderCompact}>
+        <Text style={styles.tabHeaderCompactTitle} numberOfLines={1}>
+          {title}
+        </Text>
+        {right}
+      </View>
+    );
+  }
+
   return (
     <View style={styles.tabHeader}>
       <View style={styles.tabHeaderText}>
@@ -1017,6 +1034,22 @@ const styles = StyleSheet.create({
     paddingBottom: spacing.xs,
   },
   tabHeaderText: { flex: 1 },
+  tabHeaderCompact: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.s,
+  },
+  tabHeaderCompactTitle: {
+    flex: 1,
+    fontFamily: fonts.display,
+    fontSize: 12.5,
+    fontWeight: '600',
+    letterSpacing: 1,
+    textTransform: 'uppercase',
+    color: colors.textSubtle,
+  },
   tabHeaderTitle: {
     fontFamily: fonts.displayBold,
     fontSize: 29,

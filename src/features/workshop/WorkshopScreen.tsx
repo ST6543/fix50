@@ -30,7 +30,8 @@ export default function WorkshopScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <TabHeader title="Werkplaats" subtitle="Diagnose en onderhoud" />
+      {/* Kleine tabnaam: de grote kop staat op het scherm zelf (PageHeadline). */}
+      <TabHeader title="Werkplaats" compact />
       {/* Nog niet verzonden wijzigingen — ook zichtbaar op de tab waar ze gemaakt zijn. */}
       <SyncBanner style={styles.banner} />
       <SegmentSwitch segments={segments} value={segment} onChange={setSegment} style={styles.switchRow} />

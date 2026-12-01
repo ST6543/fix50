@@ -33,7 +33,8 @@ export default function GarageScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <TabHeader title="Garage" subtitle="Tuning, tankbeurten en metingen" />
+      {/* Kleine tabnaam: de grote kop staat op het scherm zelf (PageHeadline). */}
+      <TabHeader title="Garage" compact />
       {/* Nog niet verzonden wijzigingen — ook zichtbaar op de tab waar ze gemaakt zijn. */}
       <SyncBanner style={styles.banner} />
       <SegmentSwitch segments={segments} value={segment} onChange={setSegment} style={styles.switchRow} />
