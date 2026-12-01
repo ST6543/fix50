@@ -187,16 +187,22 @@ export default function HomeScreen() {
           <FadeInView>
             <Card style={styles.hero}>
               <View style={styles.heroHead}>
-                <IconTile tone="primary" size={42} radius={13}>
-                  <MotoIcon size={21} color={colors.primary} />
+                <IconTile tone="neutral" size={42} radius={13}>
+                  <MotoIcon size={21} color={colors.textMuted} />
                 </IconTile>
                 <View style={styles.heroHeadText}>
-                  <Text style={typography.eyebrowBrand} numberOfLines={1}>
-                    {activeScooter.engine_type ?? 'Setup'}
+                  {/* Net als in het ontwerp: een neutraal label en de techniek
+                      als grijze meta-regel, niet als oranje accent. */}
+                  <Text style={typography.eyebrow} numberOfLines={1}>
+                    Actief voertuig
                   </Text>
                   <Text style={styles.heroTitle} numberOfLines={2}>
                     {[activeScooter.brand, activeScooter.model].filter(Boolean).join(' ') ||
                       activeScooter.name}
+                  </Text>
+                  <Text style={styles.heroMeta} numberOfLines={1}>
+                    {[activeScooter.engine_type, activeScooter.fuel_system].filter(Boolean).join(' · ') ||
+                      'Setup'}
                   </Text>
                 </View>
                 <Badge
@@ -503,6 +509,7 @@ const styles = StyleSheet.create({
   hero: { gap: spacing.l },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   heroHeadText: { flex: 1 },
+  heroMeta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
   heroTitle: {
     fontFamily: fonts.displayBold,
     fontSize: 18,

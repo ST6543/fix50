@@ -1,6 +1,6 @@
 /** Performance tab — Stitch GPS-meter: veiligheidsstrip, telemetry-bento, curve, logboek. */
 import React, { useCallback } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -48,7 +48,13 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
       <ScrollView contentContainerStyle={styles.content}>
         {/* Kop zonder de tabnaam te herhalen: het segment heet al "GPS-test". */}
         <PageHeadline
-          eyebrow="Op een veilige plek"
+          eyebrow={
+            activeScooter
+              ? [activeScooter.name, activeScooter.engine_type, activeScooter.fuel_system]
+                  .filter(Boolean)
+                  .join(' · ')
+              : 'Metingen'
+          }
           title="Sprintmetingen"
           sub="Meet 0–50, 0–80 en topsnelheid — als indicatie, niet als labwaarde."
         />
@@ -145,33 +151,39 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
               subtitle="Meet 0–50, 0–80 en topsnelheid op een veilige plek."
             />
           ) : (
-            runs.slice(0, 8).map((r, ri) => (
-              <FadeInView key={r.id} index={ri}>
-                <Card
-                  style={styles.runCard}
+            // Eén kaart met rijen en dunne scheidingen, zoals in het ontwerp —
+            // niet per meting een eigen kaart.
+            <Card style={styles.runsCard}>
+              {runs.slice(0, 8).map((r, ri, shown) => (
+                <Pressable
+                  key={r.id}
+                  accessibilityRole="button"
                   onPress={() => navigation.navigate('PerformanceResult', { runId: r.id })}
+                  style={({ pressed }) => [
+                    styles.runRow,
+                    ri < shown.length - 1 && styles.runDivider,
+                    pressed && { opacity: 0.7 },
+                  ]}
                 >
-                  <View style={styles.runRow}>
-                    <IconTile tone="neutral" size={32} radius={9}>
-                      <TimerIcon size={16} color={colors.text} />
-                    </IconTile>
-                    <View style={{ flex: 1 }}>
-                      <Text style={styles.runMain}>
-                        0–50 in <Text style={styles.runStrong}>{formatSeconds(r.t0_50_s, 1)}</Text> · Top{' '}
-                        <Text style={styles.runStrong}>{formatSpeed(r.max_speed_kmh)}</Text>
-                      </Text>
-                      <Text style={styles.runMeta}>
-                        {timeAgo(r.created_at)} · {formatDistance(r.distance_m)}
-                      </Text>
-                    </View>
-                    <Badge
-                      label={r.gps_quality}
-                      tone={r.gps_quality === 'goed' ? 'success' : r.gps_quality === 'matig' ? 'warning' : 'danger'}
-                    />
+                  <IconTile tone="neutral" size={32} radius={9}>
+                    <TimerIcon size={16} color={colors.textMuted} />
+                  </IconTile>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.runMain} numberOfLines={1}>
+                      0–50 in <Text style={styles.runStrong}>{formatSeconds(r.t0_50_s, 1)}</Text> · Top{' '}
+                      <Text style={styles.runStrong}>{formatSpeed(r.max_speed_kmh)}</Text>
+                    </Text>
+                    <Text style={styles.runMeta} numberOfLines={1}>
+                      {timeAgo(r.created_at)} · {formatDistance(r.distance_m)}
+                    </Text>
                   </View>
-                </Card>
-              </FadeInView>
-            ))
+                  <Badge
+                    label={r.gps_quality}
+                    tone={r.gps_quality === 'goed' ? 'success' : r.gps_quality === 'matig' ? 'warning' : 'danger'}
+                  />
+                </Pressable>
+              ))}
+            </Card>
           )}
         </FadeInView>
 
@@ -212,8 +224,16 @@ const styles = StyleSheet.create({
   curveHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   curveTag: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600', letterSpacing: 0.4 },
   note: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, lineHeight: 17 },
-  runCard: { marginBottom: 0 },
-  runRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
+  runsCard: { padding: 0, overflow: 'hidden' },
+  runRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
+    minHeight: 58,
+    paddingVertical: spacing.m,
+    paddingHorizontal: spacing.l,
+  },
+  runDivider: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   runMain: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13 },
   runStrong: { color: colors.text, fontFamily: fonts.display, fontWeight: '600' },
   runMeta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 1 },

@@ -64,7 +64,13 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
         <ScrollView contentContainerStyle={styles.content}>
           <FadeInView>
             <PageHeadline
-              eyebrow="Stap voor stap storingshulp"
+              eyebrow={
+                activeScooter
+                  ? [activeScooter.name, activeScooter.engine_type, activeScooter.fuel_system]
+                      .filter(Boolean)
+                      .join(' · ')
+                  : 'Diagnose'
+              }
               title="Diagnose-assistent"
               sub='Beschrijf wat er mis is — bijvoorbeeld: "hij start wel, maar valt meteen uit".'
             />
