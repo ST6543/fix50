@@ -123,7 +123,7 @@ De knop "Doorgaan met Google" op het inlogscherm gebruikt Supabase OAuth met PKC
 2. **Supabase** → Authentication → Providers → **Google**: Client ID en Client secret invullen en de provider aanzetten.
 3. **Supabase** → Authentication → URL Configuration → Redirect URLs: voeg `fix50://auth-callback` toe (builds) en `exp://**` (Expo Go).
 
-Zonder stap 1–3 meldt de app "Inloggen met Google is nog niet ingesteld op de server." Wie met Google binnenkomt krijgt automatisch een profiel (naam = het deel vóór de @, aan te passen in Profiel).
+Zonder stap 1–3 meldt de app "Inloggen met Google is nog niet ingesteld op de server." Wie met Google binnenkomt krijgt automatisch een profiel met de naam uit het Google-account (`full_name`, anders `name`, anders het deel vóór de @) — aan te passen in Profiel.
 
 ## 3. Diagnosedata (Excel) importeren
 
