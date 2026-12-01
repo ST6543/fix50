@@ -37,6 +37,40 @@ export function Eyebrow({
   );
 }
 
+// ── PageHeadline — grote schermkop (ontwerp: twee regels, veel lucht) ──
+export function PageHeadline({
+  eyebrow,
+  title,
+  sub,
+  right,
+  style,
+}: {
+  eyebrow?: string;
+  title: string;
+  sub?: string;
+  right?: React.ReactNode;
+  style?: StyleProp<ViewStyle>;
+}) {
+  return (
+    <View style={[styles.pageHead, style]}>
+      <View style={styles.pageHeadText}>
+        {eyebrow ? (
+          <Text style={[typography.eyebrow, styles.pageEyebrow]} numberOfLines={1}>
+            {eyebrow}
+          </Text>
+        ) : null}
+        <Text style={typography.pageTitle}>{title}</Text>
+        {sub ? (
+          <Text style={styles.pageSub} numberOfLines={2}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {right ? <View style={styles.pageHeadRight}>{right}</View> : null}
+    </View>
+  );
+}
+
 // ── Button ───────────────────────────────────────────────────
 type ButtonVariant = 'primary' | 'secondary' | 'danger' | 'ghost';
 
@@ -132,7 +166,7 @@ export type IconTone = 'primary' | 'neutral' | 'success' | 'warning' | 'danger' 
 const iconTones: Record<IconTone, { bg: string; fg: string; border: string }> = {
   primary: { bg: colors.primarySubtle, fg: colors.primary, border: colors.primaryBorder },
   neutral: { bg: colors.surfaceHigh, fg: colors.textMuted, border: colors.border },
-  success: { bg: 'rgba(34,197,94,0.12)', fg: colors.success, border: 'rgba(34,197,94,0.3)' },
+  success: { bg: colors.successSubtle, fg: colors.success, border: colors.successBorder },
   warning: { bg: 'rgba(250,204,21,0.12)', fg: colors.warning, border: 'rgba(250,204,21,0.3)' },
   danger: { bg: 'rgba(239,68,68,0.12)', fg: colors.danger, border: 'rgba(239,68,68,0.3)' },
   info: { bg: 'rgba(56,189,248,0.12)', fg: colors.info, border: 'rgba(56,189,248,0.3)' },
@@ -834,6 +868,22 @@ export function ChipRow({ children }: { children: React.ReactNode }) {
 
 const styles = StyleSheet.create({
   eyebrowBlock: { marginBottom: spacing.s },
+  pageHead: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: spacing.m,
+    marginBottom: spacing.l,
+  },
+  pageHeadText: { flex: 1 },
+  pageEyebrow: { marginBottom: spacing.s },
+  pageSub: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 13.5,
+    lineHeight: 19,
+    marginTop: spacing.xs + 2,
+  },
+  pageHeadRight: { paddingTop: spacing.xs },
   button: {
     minHeight: 50,
     borderRadius: radii.m,
@@ -852,7 +902,7 @@ const styles = StyleSheet.create({
     borderWidth: 1,
     borderColor: colors.borderSoft,
     padding: layout.cardPadding,
-    ...shadows.card,
+    // Bewust plat: geen schaduw, alleen de rand geeft diepte (rustiger beeld).
   },
   /** Lichtlijn bovenaan de kaart: laat het vlak net opgetild lijken. */
   cardGloss: {
@@ -960,24 +1010,27 @@ const styles = StyleSheet.create({
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl },
   tabHeader: {
     flexDirection: 'row',
-    alignItems: 'flex-end',
+    alignItems: 'flex-start',
     gap: spacing.m,
     paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.s,
+    paddingTop: spacing.m,
+    paddingBottom: spacing.xs,
   },
   tabHeaderText: { flex: 1 },
   tabHeaderTitle: {
     fontFamily: fonts.displayBold,
-    fontSize: 21,
+    fontSize: 29,
     fontWeight: '700',
     color: colors.text,
-    letterSpacing: -0.5,
+    letterSpacing: -0.9,
+    lineHeight: 33,
   },
   tabHeaderSub: {
     fontFamily: fonts.body,
-    fontSize: 12.5,
+    fontSize: 13.5,
+    lineHeight: 19,
     color: colors.textMuted,
-    marginTop: 1,
+    marginTop: 2,
   },
   skeletonScreen: {
     flex: 1,

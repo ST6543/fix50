@@ -51,7 +51,7 @@ export default function GarageScreen() {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  banner: { marginHorizontal: spacing.l, marginTop: spacing.s },
-  switchRow: { marginHorizontal: spacing.l, marginTop: spacing.s, marginBottom: spacing.s },
+  banner: { marginHorizontal: spacing.xl, marginTop: spacing.s },
+  switchRow: { marginHorizontal: spacing.xl, marginTop: spacing.s, marginBottom: spacing.s },
   body: { flex: 1 },
 });

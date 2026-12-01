@@ -5,7 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import type { AppNav, TabNav } from '@/navigation/types';
 
-import { Badge, Card, Eyebrow, IconTile, SectionTitle, SkeletonScreen } from '@/components/ui';
+import {
+  Badge,
+  Card,
+  Eyebrow,
+  IconTile,
+  PageHeadline,
+  SectionTitle,
+  SkeletonScreen,
+} from '@/components/ui';
 import { SpeedChart } from '@/components/charts';
 import SyncBanner from '@/components/SyncBanner';
 import { FadeInView } from '@/components/motion';
@@ -156,25 +164,20 @@ export default function HomeScreen() {
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
         {/* Kop met begroeting — het eerste wat je ziet is persoonlijk, niet je scooter. */}
-        <View style={styles.topbar}>
-          <View style={styles.topbarText}>
-            <Text style={styles.today} numberOfLines={1}>
-              {longDateLabel(now)}
-            </Text>
-            <Text style={styles.greeting} numberOfLines={2}>
-              {greetingFor(now)}
-              {firstName ? `, ${firstName}` : ''}
-            </Text>
-          </View>
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel="Account openen"
-            onPress={() => navigation.navigate('Account')}
-            style={styles.avatar}
-          >
-            <Text style={styles.avatarText}>{initial}</Text>
-          </Pressable>
-        </View>
+        <PageHeadline
+          eyebrow={longDateLabel(now)}
+          title={`${greetingFor(now)}${firstName ? `, ${firstName}` : ''}`}
+          right={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Account openen"
+              onPress={() => navigation.navigate('Account')}
+              style={styles.avatar}
+            >
+              <Text style={styles.avatarText}>{initial}</Text>
+            </Pressable>
+          }
+        />
 
         {/* Nog niet verzonden wijzigingen — nooit stil verbergen. */}
         <SyncBanner />
@@ -484,31 +487,6 @@ const styles = StyleSheet.create({
     alignSelf: 'center',
   },
   // Kop
-  topbar: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'space-between',
-    gap: spacing.m,
-    marginBottom: spacing.xs,
-  },
-  topbarText: { flex: 1 },
-  today: {
-    color: colors.textSubtle,
-    fontFamily: fonts.display,
-    fontSize: 11.5,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: 3,
-  },
-  greeting: {
-    fontFamily: fonts.displayBold,
-    fontSize: 25,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -0.6,
-    lineHeight: 30,
-  },
   avatar: {
     width: 42,
     height: 42,

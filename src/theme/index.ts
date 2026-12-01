@@ -39,6 +39,9 @@ export const colors = {
   danger: '#EF4444',
   dangerDim: '#7F1D1D',
   success: '#22C55E',
+  /** Groen dat alleen status draagt (op schema), nooit een actie. */
+  successSubtle: 'rgba(34,197,94,0.12)',
+  successBorder: 'rgba(34,197,94,0.32)',
   warning: '#FACC15',
   info: '#38BDF8',
   overlay: 'rgba(0,0,0,0.6)',
@@ -67,6 +70,18 @@ export const typography = {
     fontWeight: '700' as const,
     color: colors.text,
     letterSpacing: -0.6,
+  },
+  /**
+   * Grote schermkoppen zoals in het ontwerp: fors, strak op elkaar en met
+   * weinig letterspatiëring. Eén zoomniveau boven de rest van het scherm.
+   */
+  pageTitle: {
+    fontFamily: fonts.displayBold,
+    fontSize: 31,
+    fontWeight: '700' as const,
+    color: colors.text,
+    letterSpacing: -0.9,
+    lineHeight: 35,
   },
   /** Groot scherm- of hero-cijfer. */
   hero: {
@@ -138,8 +153,9 @@ export const typography = {
 export const radii = {
   s: 8,
   m: 14,
-  l: 18,
-  xl: 24,
+  /** Kaarten: ruimer afgerond dan knoppen — rustiger beeld. */
+  l: 20,
+  xl: 26,
   pill: 999,
 } as const;
 

@@ -121,24 +121,11 @@ function MainTabs() {
           letterSpacing: 0.3,
         },
         tabBarItemStyle: { paddingVertical: 0 },
-        tabBarIcon: ({ focused }) => {
+        tabBarIcon: ({ focused, color }) => {
           const Icon = TAB_ICONS[route.name];
           if (!Icon) return null;
-          // Actief tabblad krijgt een zachte oranje pil achter het icoon.
-          return (
-            <View
-              style={{
-                width: 44,
-                height: 28,
-                borderRadius: 14,
-                alignItems: 'center',
-                justifyContent: 'center',
-                backgroundColor: focused ? colors.primarySubtle : 'transparent',
-              }}
-            >
-              <Icon size={21} color={focused ? colors.primary : colors.textSubtle} strokeWidth={focused ? 2.1 : 1.8} />
-            </View>
-          );
+          // Rustige balk: alleen kleur en lijndikte geven het actieve tabblad aan.
+          return <Icon size={22} color={color} strokeWidth={focused ? 2.1 : 1.8} />;
         },
       })}
     >

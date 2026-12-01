@@ -5,7 +5,16 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
 
-import { Badge, Button, Card, EmptyState, SectionTitle, SkeletonScreen } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeadline,
+  Ring,
+  SectionTitle,
+  SkeletonScreen,
+} from '@/components/ui';
 import { AlertCircleIcon, ArrowRightIcon, MotoIcon, WrenchIcon } from '@/components/icons';
 import { PressableScale } from '@/components/motion';
 import { useScooters } from '@/hooks/useScooters';
@@ -80,6 +89,27 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
   const planningFromNow = plan.filter((entry) => entry.basis === 'vanaf nu').length;
   const visibleGroups = showAll ? groups : groups.filter((group) => group.key !== 'gepland');
 
+  // Kop van de hero: hoeveel taken zijn op orde, en wat vraagt nu aandacht.
+  // Zelfde waarheid als de lijst eronder — geen eigen berekening van urgentie.
+  const onTrackCount = Math.max(0, summary.total - summary.overdue - summary.soon);
+  const progressOnTrack = summary.total > 0 ? onTrackCount / summary.total : 0;
+  const statusTone =
+    summary.overdue > 0 ? colors.danger : summary.soon > 0 ? colors.warning : colors.success;
+  const statusLabel =
+    summary.overdue > 0 ? 'Actie nodig' : summary.soon > 0 ? 'Binnenkort' : 'Op schema';
+  const statusTitle =
+    summary.overdue > 0
+      ? `${summary.overdue} ${summary.overdue === 1 ? 'taak' : 'taken'} te laat`
+      : summary.soon > 0
+        ? `${summary.soon} ${summary.soon === 1 ? 'taak' : 'taken'} binnenkort`
+        : 'Alles op schema';
+  const statusSub =
+    summary.overdue > 0
+      ? 'Over datum of kilometerstand — pak deze eerst aan.'
+      : summary.soon > 0
+        ? 'Je hebt nog even, maar wacht niet te lang.'
+        : 'Geen achterstallige taken.';
+
   async function handleDismiss(id: string, status: 'afgerond' | 'genegeerd') {
     await dismissReminder(id, status).catch(() => undefined);
     await refresh({ force: true });
@@ -135,37 +165,37 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
   return (
     <SafeAreaView style={styles.safe} edges={embedded ? [] : ['top']}>
       <ScrollView contentContainerStyle={styles.content}>
+        <PageHeadline
+          eyebrow="Onderhoudsplan"
+          title={activeScooter.name}
+          sub={`${fuelSystem} · ${formatKm(km)}${kmIsEstimated ? ' (geschat)' : ''}`}
+          right={
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Kilometerstand bijwerken"
+              onPress={() => navigation.navigate('EditScooter', { scooterId: activeScooter.id })}
+              style={({ pressed }) => [styles.kmAction, pressed && { opacity: 0.7 }]}
+            >
+              <Text style={styles.kmActionLabel}>Bijwerken</Text>
+            </Pressable>
+          }
+        />
+
         <Card style={styles.hero}>
-          <View style={styles.heroTop}>
-            <View style={styles.heroCopy}>
-              <Text style={typography.eyebrowBrand}>Onderhoudsplan</Text>
-              <Text style={styles.heroTitle} numberOfLines={1}>
-                {activeScooter.name}
-              </Text>
-              <View style={styles.heroMetaRow}>
-                <Text style={[styles.heroMeta, styles.heroMetaText]} numberOfLines={1}>
-                  {fuelSystem} · {formatKm(km)}
-                  {kmIsEstimated ? ' (geschat)' : ''}
+          <View style={styles.ringRow}>
+            <Ring progress={progressOnTrack} size={96} strokeWidth={7} color={statusTone}>
+              <View style={styles.ringCenter}>
+                <Text style={styles.ringValue}>
+                  {onTrackCount}/{summary.total}
                 </Text>
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel="Kilometerstand bijwerken"
-                  onPress={() =>
-                    navigation.navigate('EditScooter', { scooterId: activeScooter.id })
-                  }
-                  style={({ pressed }) => [styles.kmAction, pressed && { opacity: 0.7 }]}
-                >
-                  <Text style={styles.kmActionLabel}>Bijwerken</Text>
-                </Pressable>
+                <Text style={styles.ringLabel}>op orde</Text>
               </View>
+            </Ring>
+            <View style={styles.ringCopy}>
+              <Text style={[typography.eyebrow, { color: statusTone }]}>{statusLabel}</Text>
+              <Text style={styles.ringTitle}>{statusTitle}</Text>
+              <Text style={styles.ringSub}>{statusSub}</Text>
             </View>
-            <Badge
-              dot
-              label={
-                summary.overdue > 0 ? 'Actie nodig' : summary.soon > 0 ? 'Binnenkort' : 'Op schema'
-              }
-              tone={summary.overdue > 0 ? 'danger' : summary.soon > 0 ? 'warning' : 'success'}
-            />
           </View>
 
           {kmBehind && lastDoneKm !== null ? (
@@ -178,25 +208,6 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
               </Text>
             </View>
           ) : null}
-
-          <View style={styles.stats}>
-            <View style={styles.stat}>
-              <Text style={[styles.statValue, summary.overdue > 0 && { color: colors.danger }]}>
-                {summary.overdue}
-              </Text>
-              <Text style={styles.statLabel}>Te laat</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.stat}>
-              <Text style={styles.statValue}>{summary.soon}</Text>
-              <Text style={styles.statLabel}>Binnen 1.000 km</Text>
-            </View>
-            <View style={styles.statDivider} />
-            <View style={styles.stat}>
-              <Text style={styles.statValue}>{summary.total}</Text>
-              <Text style={styles.statLabel}>In je plan</Text>
-            </View>
-          </View>
 
           {summary.next ? (
             <View style={styles.nextBox}>
@@ -327,26 +338,34 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.l, paddingBottom: spacing.xxl },
+  content: { padding: spacing.xl, paddingBottom: spacing.xxl },
   hero: { marginBottom: spacing.l },
-  heroTop: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.m },
-  heroCopy: { flex: 1 },
-  heroTitle: {
+  ringRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.l },
+  ringCenter: { alignItems: 'center' },
+  ringValue: {
     fontFamily: fonts.displayBold,
-    fontSize: 22,
+    fontSize: 21,
     fontWeight: '700',
     color: colors.text,
     letterSpacing: -0.4,
-    marginTop: 2,
   },
-  heroMeta: {
+  ringLabel: { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted, marginTop: 1 },
+  ringCopy: { flex: 1 },
+  ringTitle: {
+    fontFamily: fonts.displayBold,
+    fontSize: 21,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: -0.4,
+    marginTop: spacing.xs + 2,
+  },
+  ringSub: {
     fontFamily: fonts.body,
-    fontSize: 13,
+    fontSize: 12.5,
+    lineHeight: 18,
     color: colors.textMuted,
-    marginTop: 2,
+    marginTop: spacing.xs + 1,
   },
-  heroMetaRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, marginTop: 2 },
-  heroMetaText: { flex: 1, marginTop: 0 },
   kmAction: {
     borderRadius: radii.pill,
     borderWidth: 1,
@@ -382,30 +401,6 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
   },
-  stats: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    marginTop: spacing.l,
-    paddingTop: spacing.m,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
-  },
-  stat: { flex: 1, alignItems: 'center' },
-  statValue: {
-    fontFamily: fonts.displayBold,
-    fontSize: 24,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -0.3,
-  },
-  statLabel: {
-    fontFamily: fonts.body,
-    fontSize: 11.5,
-    color: colors.textMuted,
-    marginTop: 2,
-    textAlign: 'center',
-  },
-  statDivider: { width: 1, height: 28, backgroundColor: colors.borderSoft },
   nextBox: {
     marginTop: spacing.m,
     paddingTop: spacing.m,
