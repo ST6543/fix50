@@ -192,6 +192,17 @@ npm test        # 16 suites, 189 tests (validatie, GPS, onderhoud, AI-guardrails
 npm run typecheck
 ```
 
+### CI (GitHub Actions)
+
+`.github/workflows/ci.yml` draait op elke push naar `master` en op elke pull request `tsc` + de volledige jest-suite. Op `master` (en handmatig via *Run workflow*) komt daar een drift-controle bij: elke migratie in `supabase_migrations.schema_migrations` moet met dezelfde versie en naam in `supabase/migrations` staan, en twee bestanden met dezelfde versie zijn een fout.
+
+Daarvoor is één repository-secret nodig: `SUPABASE_DB_URL` — Dashboard → Settings → Database → Connection string, **session pooler** mét `sslmode=require` (de runner heeft geen IPv6). Lokaal dezelfde controle:
+
+```bash
+psql "$SUPABASE_DB_URL" -At -c "select version || ' ' || name from supabase_migrations.schema_migrations order by version" \
+  | node scripts/check-migration-drift.mjs
+```
+
 De AI-guardrail-test verifieert o.a. dat acties zoals `DROP TABLE` of negatieve km geweigerd worden door het actie-schema.
 
 ## 7. Productie-build (EAS)
