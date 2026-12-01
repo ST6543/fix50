@@ -1,6 +1,6 @@
 /** Home-dashboard — persoonlijke begroeting, scooter-hero, signalen, verwachting en sprint. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import type { AppNav, TabNav } from '@/navigation/types';
@@ -22,6 +22,7 @@ import { ChevronRightIcon, GaugeIcon, MotoIcon, WarningIcon } from '@/components
 import { useAuth } from '@/hooks/useAuth';
 import { useScooters } from '@/hooks/useScooters';
 import { useMaintenanceData, usePerformanceData, useTuningData } from '@/hooks/useAppData';
+import * as scootersService from '@/services/scooters';
 import { buildWeekOverview, buildWeekForecast } from '@/services/maintenance';
 import { computeFuelStats, listFuelLogs, type FuelStats } from '@/services/fuel';
 import { buildInsights, applyAiVerwoording, type Insight, type AiVerwoordingItem } from '@/lib/insights';
@@ -58,6 +59,8 @@ export default function HomeScreen() {
   const { setups } = useTuningData();
   const { runs } = usePerformanceData();
   const [fuelStats, setFuelStats] = useState<FuelStats | null>(null);
+  /** Tijdelijke signed URL van de foto van het actieve voertuig (bucket is privé). */
+  const [scooterPhotoSrc, setScooterPhotoSrc] = useState<string | null>(null);
   /** Fase B: AI-verwoording per signaal-index; null = vaste teksten tonen. */
   const [aiVer, setAiVer] = useState<AiVerwoordingItem[] | null>(null);
 
@@ -134,6 +137,29 @@ export default function HomeScreen() {
     }
   }, [activeScooter?.id, insights]);
 
+  // Foto van het actieve voertuig: per pad een tijdelijke signed URL tekenen.
+  useEffect(() => {
+    let cancelled = false;
+    const stored = activeScooter?.image_url;
+    if (!stored) {
+      setScooterPhotoSrc(null);
+      return () => {
+        cancelled = true;
+      };
+    }
+    scootersService
+      .photoUrl(stored)
+      .then((url) => {
+        if (!cancelled) setScooterPhotoSrc(url);
+      })
+      .catch(() => {
+        if (!cancelled) setScooterPhotoSrc(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [activeScooter?.image_url]);
+
   if (scootersLoading || dataLoading) return <SkeletonScreen />;
 
   const now = new Date();
@@ -187,9 +213,17 @@ export default function HomeScreen() {
           <FadeInView>
             <Card style={styles.hero}>
               <View style={styles.heroHead}>
-                <IconTile tone="neutral" size={42} radius={13}>
-                  <MotoIcon size={21} color={colors.textMuted} />
-                </IconTile>
+                {scooterPhotoSrc ? (
+                  <Image
+                    source={{ uri: scooterPhotoSrc }}
+                    style={styles.heroPhoto}
+                    resizeMode="cover"
+                  />
+                ) : (
+                  <IconTile tone="neutral" size={42} radius={13}>
+                    <MotoIcon size={21} color={colors.textMuted} />
+                  </IconTile>
+                )}
                 <View style={styles.heroHeadText}>
                   {/* Net als in het ontwerp: een neutraal label en de techniek
                       als grijze meta-regel, niet als oranje accent. */}
@@ -509,6 +543,13 @@ const styles = StyleSheet.create({
   hero: { gap: spacing.l },
   heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   heroHeadText: { flex: 1 },
+  heroPhoto: {
+    width: 42,
+    height: 42,
+    borderRadius: radii.m + 1,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+  },
   heroMeta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
   heroTitle: {
     fontFamily: fonts.displayBold,
