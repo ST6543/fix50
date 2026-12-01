@@ -101,7 +101,7 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
                   <Text style={typography.eyebrow}>Top</Text>
                   <GaugeIcon size={13} color={colors.textMuted} />
                 </View>
-                <Text style={styles.bentoValue}>{bestTop ? formatSpeed(bestTop.max_speed_kmh).replace(' km/h', '') : '—'}</Text>
+                <Text style={styles.bentoValue}>{bestTop ? formatSpeed(bestTop.max_speed_kmh).replace(' km/u', '') : '—'}</Text>
                 <Text style={styles.bentoSub} numberOfLines={1}>
                   km/u piek
                 </Text>

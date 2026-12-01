@@ -57,12 +57,12 @@ export function formatKmShort(km: number | null | undefined): string {
 
 export function formatSeconds(s: number | null | undefined, decimals = 2): string {
   if (s === null || s === undefined || Number.isNaN(s)) return '—';
-  return `${s.toFixed(decimals)} s`;
+  return `${s.toLocaleString('nl-NL', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })} s`;
 }
 
 export function formatSpeed(kmh: number | null | undefined): string {
   if (kmh === null || kmh === undefined || Number.isNaN(kmh)) return '—';
-  return `${Math.round(kmh)} km/h`;
+  return `${kmh.toLocaleString('nl-NL', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} km/u`;
 }
 
 export function formatDistance(m: number | null | undefined): string {

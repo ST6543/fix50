@@ -219,8 +219,8 @@ describe('buildScooterTimeline', () => {
       runs: [run({ t0_50_s: null, max_speed_kmh: null })],
     })[0]!;
 
-    expect(measured.title).toBe('Meting: 78 km/h top');
-    expect(measured.detail).toBe('0–50 4,20 s · top 78 km/h');
+    expect(measured.title).toBe('Meting: 78,4 km/u top');
+    expect(measured.detail).toBe('0–50 4,20 s · top 78,4 km/u');
     expect(measured.meta).toEqual(['GPS goed']);
     expect(partial.title).toBe('GPS-meting');
     expect(partial.detail).toBe('0–50 niet gemeten · top niet gemeten');
