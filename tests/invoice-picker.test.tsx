@@ -140,8 +140,14 @@ describe('Factuurkeuze', () => {
 
     expect(screen.getByText('Factuur maken')).toBeTruthy();
     const range = defaultPeriod(new Date());
-    expect(screen.getByDisplayValue(isoDateToInput(range.fromIso))).toBeTruthy();
-    expect(screen.getByDisplayValue(isoDateToInput(range.toIso))).toBeTruthy();
+    const fromValue = isoDateToInput(range.fromIso);
+    const toValue = isoDateToInput(range.toIso);
+    // Op de eerste van de maand zijn "van" en "tot" gelijk: dan staan er twee
+    // velden met dezelfde waarde en zou getByDisplayValue er twee vinden.
+    expect(screen.getAllByDisplayValue(fromValue).length).toBe(fromValue === toValue ? 2 : 1);
+    if (fromValue !== toValue) {
+      expect(screen.getByDisplayValue(toValue)).toBeTruthy();
+    }
 
     fireEvent.press(screen.getByLabelText('Factuur genereren'));
 

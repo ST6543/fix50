@@ -2,8 +2,8 @@
  * plug-photo — Edge Function die een foto van een uitgedraaide bougie
  * analyseert volgens de NGK-kennis uit de FIX50-kennisbank (docs/AFSTEL-KENNISBANK.md sectie 7).
  *
- * Flow: auth → scooter-eigenaarscheck → base64-afbeelding → vision-AI →
- * Zod-validatie → JSON-advies (richtlijn, geen zekerheid).
+ * Flow: auth → invoervalidatie → scooter-eigenaarscheck → daglimiet →
+ * vision-AI → Zod-validatie → JSON-advies (richtlijn, geen zekerheid).
  *
  * Request:  { image_base64: string, mime?: 'image/jpeg'|'image/png'|'image/webp', scooter_id?: uuid }
  * Response: { found, confidence, condition, code_detected, heat_estimate,
@@ -16,6 +16,14 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
 import { PLUG_CONDITIONS, PLUG_CONDITION_KEYS, type PlugConditionKey } from '../_shared/plugConditions.ts';
+import { consumeDailyQuota, dailyLimitMessage, parseDailyLimit } from '../_shared/usageLimit.ts';
+
+// Daglimiet per gebruiker (zelfde klep als diagnose-chat): elke vision-call
+// kost AI-credits, dus één gebruiker mag er per dag maar een beperkt aantal
+// doen. Tellen gebeurt server-side, vóór de AI-call.
+const SCAN_FEATURE = 'plug-photo';
+const SCAN_LABEL = 'bougie-foto-analyse';
+const DAILY_SCAN_LIMIT = parseDailyLimit(Deno.env.get('AI_SCAN_DAILY_LIMIT'));
 
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
@@ -95,6 +103,11 @@ Deno.serve(async (req: Request) => {
   }
   const base = Deno.env.get('AI_API_BASE') ?? 'https://api.openai.com/v1';
   const model = Deno.env.get('AI_VISION_MODEL') ?? Deno.env.get('AI_MODEL') ?? 'gpt-4o-mini';
+
+  // 4b) Daglimiet per gebruiker — vóór de AI-call, ook als die daarna mislukt.
+  if (!(await consumeDailyQuota(admin, { userId, feature: SCAN_FEATURE, limit: DAILY_SCAN_LIMIT }))) {
+    return errorJson(dailyLimitMessage(SCAN_LABEL), 429, 'rate_limited');
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);

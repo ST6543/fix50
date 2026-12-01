@@ -181,6 +181,7 @@ De Edge Function praat met elke OpenAI-compatibele API (OpenAI, OpenRouter, Azur
 | `SUPABASE_URL` + `SUPABASE_SERVICE_ROLE_KEY` | `.env` → importscript | **ja** — nooit in app/Git |
 | `AI_API_KEY`, `AI_API_BASE`, `AI_MODEL` | `supabase secrets` | **ja** |
 | `AI_DAILY_USER_LIMIT` | `supabase secrets` (optioneel, default 60/dag) | nee |
+| `AI_SCAN_DAILY_LIMIT` | `supabase secrets` (optioneel, default 20/dag per scanfunctie) | nee |
 | `CRON_SECRET` | `supabase secrets` **+** vault | **ja** |
 | `EXPO_ACCESS_TOKEN` | `.env` (EAS) **en** `supabase secrets set` (Expo push voor de herinneringen-job) | ja |
 
@@ -250,6 +251,7 @@ Die link werkt overal (ook buiten je eigen wifi) en blijft gelijk: opnieuw deplo
 - Publishable key zit als enige key in de app; alle gevoelige keys zijn Edge-Function-secrets.
 - RLS op élke gebruikerstabel; ownership wordt server-side afgedwongen.
 - Edge Function `diagnose-chat` authenticeert via `auth.getUser`, checkt scooter-eigenaarschap, limietereert AI-gebruik (60/dag/gebruiker) en slaat berichten op vóór de AI-call.
+- De vision-endpoints `scan-invoice`, `scan-odometer` en `plug-photo` doen hetzelfde met een eigen dagteller (`public.ai_usage_daily`, alleen service-role): 20 scans/dag/gebruiker per functie, instelbaar met `AI_SCAN_DAILY_LIMIT`.
 - Cron-endpoint vereist `CRON_SECRET` als Bearer-token.
 - Service key staat alleen lokaal in `.env` (ge-gitignoreerd) voor de import.
 

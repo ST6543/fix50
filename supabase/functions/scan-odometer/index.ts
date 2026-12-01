@@ -5,9 +5,10 @@
  * het vision-model uitgelezen en verdergegeven als voorstel — het formulier
  * vult de km zelf in, de gebruiker houdt altijd de controle ("check je cijfers").
  *
- * Flow: auth → invoervalidatie → scooter-eigenaarscheck → vision-AI (AI_VISION_MODEL)
- * → Zod-validatie → plausibiliteits-check → JSON-antwoord. Er wordt niets
- * wegschreven; de app gebruikt het resultaat alleen als prefill.
+ * Flow: auth → invoervalidatie → scooter-eigenaarscheck → daglimiet →
+ * vision-AI (AI_VISION_MODEL) → Zod-validatie → plausibiliteits-check →
+ * JSON-antwoord. Er wordt niets wegschreven; de app gebruikt het resultaat
+ * alleen als prefill.
  *
  * Request:  { image_base64: string, mime?: 'image/jpeg'|'image/png'|'image/webp', scooter_id?: uuid, current_km?: int }
  * Response: { found: boolean, km: number|null, confidence: 'hoog'|'gemiddeld'|'laag',
@@ -15,6 +16,14 @@
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
+import { consumeDailyQuota, dailyLimitMessage, parseDailyLimit } from '../_shared/usageLimit.ts';
+
+// Daglimiet per gebruiker (zelfde klep als diagnose-chat): elke vision-call
+// kost AI-credits, dus één gebruiker mag er per dag maar een beperkt aantal
+// doen. Tellen gebeurt server-side, vóór de AI-call.
+const SCAN_FEATURE = 'scan-odometer';
+const SCAN_LABEL = 'teller scannen';
+const DAILY_SCAN_LIMIT = parseDailyLimit(Deno.env.get('AI_SCAN_DAILY_LIMIT'));
 
 // Inline CORS (zelfde als scan-invoice — de deployer bundelt per functie).
 const corsHeaders = {
@@ -97,6 +106,11 @@ Deno.serve(async (req: Request) => {
   }
   const base = Deno.env.get('AI_API_BASE') ?? 'https://api.openai.com/v1';
   const model = Deno.env.get('AI_VISION_MODEL') ?? Deno.env.get('AI_MODEL') ?? 'gpt-4o-mini';
+
+  // Daglimiet per gebruiker — vóór de AI-call, ook als die daarna mislukt.
+  if (!(await consumeDailyQuota(admin, { userId, feature: SCAN_FEATURE, limit: DAILY_SCAN_LIMIT }))) {
+    return errorJson(dailyLimitMessage(SCAN_LABEL), 429, 'rate_limited');
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 30_000);

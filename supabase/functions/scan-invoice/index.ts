@@ -2,8 +2,9 @@
  * scan-invoice — Edge Function die een foto van een factuur/werkplaatsbon
  * analyseert en gestructureerde onderhoudsinfo teruggeeft.
  *
- * Flow: auth → scooter-eigenaarscheck → base64-afbeelding → vision-AI →
- * Zod-validatie → JSON-antwoord met voorstel dat de app toont voor controle.
+ * Flow: auth → invoervalidatie → scooter-eigenaarscheck → daglimiet →
+ * vision-AI → Zod-validatie → JSON-antwoord met voorstel dat de app toont
+ * voor controle.
  *
  * Request:  { image_base64: string, mime?: 'image/jpeg'|'image/png'|'image/webp', scooter_id?: uuid }
  * Response: { found: boolean, confidence: 'hoog'|'gemiddeld'|'laag', suggestion: {...}|null,
@@ -11,6 +12,14 @@
  */
 import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { z } from 'npm:zod@3';
+import { consumeDailyQuota, dailyLimitMessage, parseDailyLimit } from '../_shared/usageLimit.ts';
+
+// Daglimiet per gebruiker (zelfde klep als diagnose-chat): elke vision-call
+// kost AI-credits, dus één gebruiker mag er per dag maar een beperkt aantal
+// doen. Tellen gebeurt server-side, vóór de AI-call.
+const SCAN_FEATURE = 'scan-invoice';
+const SCAN_LABEL = 'factuur scannen';
+const DAILY_SCAN_LIMIT = parseDailyLimit(Deno.env.get('AI_SCAN_DAILY_LIMIT'));
 
 // Inline CORS (zelfde als _shared/cors.ts — de deployer bundelt per functie).
 const corsHeaders = {
@@ -97,6 +106,11 @@ Deno.serve(async (req: Request) => {
   }
   const base = Deno.env.get('AI_API_BASE') ?? 'https://api.openai.com/v1';
   const model = Deno.env.get('AI_VISION_MODEL') ?? Deno.env.get('AI_MODEL') ?? 'gpt-4o-mini';
+
+  // 4b) Daglimiet per gebruiker — vóór de AI-call, ook als die daarna mislukt.
+  if (!(await consumeDailyQuota(admin, { userId, feature: SCAN_FEATURE, limit: DAILY_SCAN_LIMIT }))) {
+    return errorJson(dailyLimitMessage(SCAN_LABEL), 429, 'rate_limited');
+  }
 
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 45_000);
