@@ -1,6 +1,6 @@
 /** Tankbeurt-log — verbruik bijhouden als "1 op X" (km per liter) met trend en totaalkosten. */
 import React, { useCallback, useState } from 'react';
-import { Alert, FlatList, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import {
@@ -231,201 +231,202 @@ export default function FuelScreen() {
   }
 
   return (
-    <FlatList
-      data={logs}
-      keyExtractor={(l) => l.id}
-      contentContainerStyle={styles.list}
-      keyboardShouldPersistTaps="handled"
-      ListHeaderComponent={
-        <View>
-          {/* Kop zonder de tabnaam te herhalen: het segment heet al "Tankbeurten". */}
-          <PageHeadline
-            eyebrow={scooterContextLabel(scooter)}
-            title="Verbruik en kosten"
-            sub="Elke beurt erbij en je ziet wat je scooter echt verbruikt — als 1 op X."
-          />
-          {queuedNote ? <Text style={styles.queuedNote}>{queuedNote}</Text> : null}
-          {/* Statistiek */}
-          <Card style={styles.statsCard}>
-            <View style={styles.statsRow}>
-              <View style={{ flex: 1 }}>
-                <Text style={typography.eyebrow}>GEMIDDELD VERBRUIK</Text>
-                <Text style={styles.statValue}>
-                  {stats.avgKmPerLiter !== null ? formatKmPerLiter(stats.avgKmPerLiter) : '—'}
-                </Text>
-                <Text style={styles.statSub}>
-                  {latest !== null
-                    ? `laatste: ${formatKmPerLiter(latest.kmPerLiter)}${stats.avgKmPerLiter !== null ? ` · ${formatLPer100km(stats.avgKmPerLiter)}` : ''}`
-                    : 'vul 2 beurten in voor verbruik'}
-                </Text>
-              </View>
-              <View style={{ alignItems: 'flex-end' }}>
-                <Text style={typography.eyebrow}>GETANKT</Text>
-                <Text style={styles.statValue}>{stats.totalLiters.toFixed(1).replace('.', ',')} L</Text>
-                {stats.totalCents > 0 ? (
-                  <Text style={styles.statSub}>{formatCents(stats.totalCents)} totaal</Text>
-                ) : null}
-              </View>
-            </View>
-            {/* Onder elkaar: naast elkaar werden de labels op smalle schermen afgekapt. */}
-            {!formOpen ? (
-              <View style={styles.statsActions}>
-                <Button
-                  label="Tankbeurt registreren"
-                  icon={<PlusIcon size={16} color={colors.onPrimary} />}
-                  onPress={() => setFormOpen(true)}
-                />
-                {logs.length > 0 ? (
-                  <Button
-                    label="Delen"
-                    variant="secondary"
-                    icon={<SendIcon size={16} color={colors.text} />}
-                    onPress={handleShare}
-                    loading={sharing}
-                  />
-                ) : null}
-              </View>
+    <ScrollView contentContainerStyle={styles.list} keyboardShouldPersistTaps="handled">
+      {/* Kop zonder de tabnaam te herhalen: het segment heet al "Tankbeurten". */}
+      <PageHeadline
+        eyebrow={scooterContextLabel(scooter)}
+        title="Verbruik en kosten"
+        sub="Elke beurt erbij en je ziet wat je scooter echt verbruikt — als 1 op X."
+      />
+      {queuedNote ? <Text style={styles.queuedNote}>{queuedNote}</Text> : null}
+      {/* Statistiek */}
+      <Card style={styles.statsCard}>
+        <View style={styles.statsRow}>
+          <View style={{ flex: 1 }}>
+            <Text style={typography.eyebrow}>GEMIDDELD VERBRUIK</Text>
+            <Text style={styles.statValue}>
+              {stats.avgKmPerLiter !== null ? formatKmPerLiter(stats.avgKmPerLiter) : '—'}
+            </Text>
+            <Text style={styles.statSub}>
+              {latest !== null
+                ? `laatste: ${formatKmPerLiter(latest.kmPerLiter)}${stats.avgKmPerLiter !== null ? ` · ${formatLPer100km(stats.avgKmPerLiter)}` : ''}`
+                : 'vul 2 beurten in voor verbruik'}
+            </Text>
+          </View>
+          <View style={{ alignItems: 'flex-end' }}>
+            <Text style={typography.eyebrow}>GETANKT</Text>
+            <Text style={styles.statValue}>{stats.totalLiters.toFixed(1).replace('.', ',')} L</Text>
+            {stats.totalCents > 0 ? (
+              <Text style={styles.statSub}>{formatCents(stats.totalCents)} totaal</Text>
             ) : null}
-            {/* Verbruikstrend per beurt (1-op-X) */}
-            {trendData.length >= 2 ? (
-              <View style={styles.trendWrap}>
-                <Text style={typography.eyebrow}>VERBRUIKSTREND (1 OP X)</Text>
-                <TrendChart data={trendData} height={110} />
-              </View>
-            ) : null}
-          </Card>
-
-          {/* Invoerformulier */}
-          {formOpen ? (
-            <Card style={styles.formCard}>
-              {/* Teller-scan: foto van de kilometerstand vult het km-veld (fase D). */}
-              <Button
-                label="Foto van km-stand"
-                variant="secondary"
-                icon={<CameraIcon size={16} color={colors.text} />}
-                onPress={() => handleOdometerScan('camera')}
-                loading={kmScanBusy}
-                style={styles.scanBtn}
-              />
-              {kmScanBusy ? (
-                <Text style={styles.scanNote}>Teller wordt uitgelezen…</Text>
-              ) : kmScanNote ? (
-                <Text style={styles.scanNote}>{kmScanNote}</Text>
-              ) : (
-                <Text style={styles.scanHint}>
-                  Of kies een foto van je teller — we lezen de stand automatisch in.
-                </Text>
-              )}
-              <View style={styles.formRow}>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    label="Kilometerstand"
-                    value={odometer}
-                    onChangeText={setOdometer}
-                    keyboardType="number-pad"
-                    placeholder={String(activeScooter.current_km)}
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    label="Liters getankt"
-                    value={liters}
-                    onChangeText={setLiters}
-                    keyboardType="decimal-pad"
-                    placeholder="bijv. 5,2"
-                  />
-                </View>
-              </View>
-              <View style={styles.formRow}>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    label="Prijs per liter (optioneel)"
-                    value={price}
-                    onChangeText={setPrice}
-                    keyboardType="decimal-pad"
-                    placeholder="bijv. 2,19"
-                  />
-                </View>
-                <View style={{ flex: 1 }}>
-                  <Input
-                    label="Benzinestation (optioneel)"
-                    value={station}
-                    onChangeText={setStation}
-                    placeholder="bijv. Tinq"
-                  />
-                </View>
-              </View>
-              {error ? <ErrorText>{error}</ErrorText> : null}
-              <View style={styles.formActions}>
-                <Button label="Opslaan" onPress={handleSave} loading={busy} style={{ flex: 1 }} />
-                <Button
-                  label="Annuleren"
-                  variant="ghost"
-                  onPress={() => {
-                    setFormOpen(false);
-                    setError(null);
-                  }}
-                  style={{ flex: 1 }}
-                />
-              </View>
-            </Card>
-          ) : null}
-
-          {logs.length > 0 ? <Text style={styles.listHeader}>JOUW TANKBEURTEN</Text> : null}
+          </View>
         </View>
-      }
-      ListEmptyComponent={
-        formOpen ? null : (
-          <EmptyState
-            icon={DropletIcon}
-            title="Nog geen tankbeurten"
-            subtitle="Registreer elke beurt en zie je verbruik als 1 op X (km per liter)."
+        {/* Onder elkaar: naast elkaar werden de labels op smalle schermen afgekapt. */}
+        {!formOpen ? (
+          <View style={styles.statsActions}>
+            <Button
+              label="Tankbeurt registreren"
+              icon={<PlusIcon size={16} color={colors.onPrimary} />}
+              onPress={() => setFormOpen(true)}
+            />
+            {logs.length > 0 ? (
+              <Button
+                label="Delen"
+                variant="secondary"
+                icon={<SendIcon size={16} color={colors.text} />}
+                onPress={handleShare}
+                loading={sharing}
+              />
+            ) : null}
+          </View>
+        ) : null}
+        {/* Verbruikstrend per beurt (1-op-X) */}
+        {trendData.length >= 2 ? (
+          <View style={styles.trendWrap}>
+            <Text style={typography.eyebrow}>VERBRUIKSTREND (1 OP X)</Text>
+            <TrendChart data={trendData} height={110} />
+          </View>
+        ) : null}
+      </Card>
+
+      {/* Invoerformulier */}
+      {formOpen ? (
+        <Card style={styles.formCard}>
+          {/* Teller-scan: foto van de kilometerstand vult het km-veld (fase D). */}
+          <Button
+            label="Foto van km-stand"
+            variant="secondary"
+            icon={<CameraIcon size={16} color={colors.text} />}
+            onPress={() => handleOdometerScan('camera')}
+            loading={kmScanBusy}
+            style={styles.scanBtn}
           />
-        )
-      }
-      renderItem={({ item }) => {
-        const point = stats.points.find((p) => p.odometerKm === item.odometer_km);
-        const isFirstFill =
-          logs.length > 0 && item.odometer_km === Math.min(...logs.map((l) => l.odometer_km));
-        return (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Tankbeurt van ${formatDate(item.filled_at)} verwijderen`}
-            onLongPress={() => handleDelete(item)}
-            delayLongPress={400}
-          >
-            <Card style={styles.row}>
-              <IconTile tone="neutral" size={36} radius={10}>
-                <DropletIcon size={17} color={colors.textMuted} />
-              </IconTile>
-              <View style={{ flex: 1 }}>
-                <Text style={styles.rowTitle}>
-                  {item.liters.toFixed(1).replace('.', ',')} L · {item.odometer_km.toLocaleString('nl-NL')} km
-                </Text>
-                <Text style={styles.rowSub}>
-                  {formatDate(item.filled_at)}
-                  {item.station ? ` · ${item.station}` : ''}
-                </Text>
-              </View>
-              {point ? (
-                <Badge
-                  label={formatKmPerLiter(point.kmPerLiter)}
-                  tone={
-                    stats.avgKmPerLiter !== null && point.kmPerLiter < stats.avgKmPerLiter * 0.85
-                      ? 'warning'
-                      : 'success'
-                  }
-                />
-              ) : isFirstFill ? (
-                <Badge label="eerste beurt" />
-              ) : (
-                <Badge label="telt niet mee" />
-              )}
-            </Card>
-          </Pressable>
-        );
-      }}
-    />
+          {kmScanBusy ? (
+            <Text style={styles.scanNote}>Teller wordt uitgelezen…</Text>
+          ) : kmScanNote ? (
+            <Text style={styles.scanNote}>{kmScanNote}</Text>
+          ) : (
+            <Text style={styles.scanHint}>
+              Of kies een foto van je teller — we lezen de stand automatisch in.
+            </Text>
+          )}
+          <View style={styles.formRow}>
+            <View style={{ flex: 1 }}>
+              <Input
+                label="Kilometerstand"
+                value={odometer}
+                onChangeText={setOdometer}
+                keyboardType="number-pad"
+                placeholder={String(activeScooter.current_km)}
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Input
+                label="Liters getankt"
+                value={liters}
+                onChangeText={setLiters}
+                keyboardType="decimal-pad"
+                placeholder="bijv. 5,2"
+              />
+            </View>
+          </View>
+          <View style={styles.formRow}>
+            <View style={{ flex: 1 }}>
+              <Input
+                label="Prijs per liter (optioneel)"
+                value={price}
+                onChangeText={setPrice}
+                keyboardType="decimal-pad"
+                placeholder="bijv. 2,19"
+              />
+            </View>
+            <View style={{ flex: 1 }}>
+              <Input
+                label="Benzinestation (optioneel)"
+                value={station}
+                onChangeText={setStation}
+                placeholder="bijv. Tinq"
+              />
+            </View>
+          </View>
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <View style={styles.formActions}>
+            <Button label="Opslaan" onPress={handleSave} loading={busy} style={{ flex: 1 }} />
+            <Button
+              label="Annuleren"
+              variant="ghost"
+              onPress={() => {
+                setFormOpen(false);
+                setError(null);
+              }}
+              style={{ flex: 1 }}
+            />
+          </View>
+        </Card>
+      ) : null}
+
+      {logs.length > 0 ? (
+        <>
+          <Text style={styles.listHeader}>JOUW TANKBEURTEN</Text>
+          {/* Eén kaart met rijen en dunne scheidingen, zoals in het ontwerp —
+              niet per tankbeurt een eigen kaart. */}
+          <Card style={styles.logsCard}>
+            {logs.map((item, ri) => {
+              const point = stats.points.find((p) => p.odometerKm === item.odometer_km);
+              const isFirstFill =
+                logs.length > 0 && item.odometer_km === Math.min(...logs.map((l) => l.odometer_km));
+              return (
+                <Pressable
+                  key={item.id}
+                  accessibilityRole="button"
+                  accessibilityLabel={`Tankbeurt van ${formatDate(item.filled_at)} verwijderen`}
+                  onLongPress={() => handleDelete(item)}
+                  delayLongPress={400}
+                  style={({ pressed }) => [
+                    styles.row,
+                    ri < logs.length - 1 && styles.rowDivider,
+                    pressed && { opacity: 0.7 },
+                  ]}
+                >
+                  <IconTile tone="neutral" size={36} radius={10}>
+                    <DropletIcon size={17} color={colors.textMuted} />
+                  </IconTile>
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.rowTitle}>
+                      {item.liters.toFixed(1).replace('.', ',')} L · {item.odometer_km.toLocaleString('nl-NL')} km
+                    </Text>
+                    <Text style={styles.rowSub}>
+                      {formatDate(item.filled_at)}
+                      {item.station ? ` · ${item.station}` : ''}
+                    </Text>
+                  </View>
+                  {point ? (
+                    <Badge
+                      label={formatKmPerLiter(point.kmPerLiter)}
+                      tone={
+                        stats.avgKmPerLiter !== null && point.kmPerLiter < stats.avgKmPerLiter * 0.85
+                          ? 'warning'
+                          : 'success'
+                      }
+                    />
+                  ) : isFirstFill ? (
+                    <Badge label="eerste beurt" />
+                  ) : (
+                    <Badge label="telt niet mee" />
+                  )}
+                </Pressable>
+              );
+            })}
+          </Card>
+        </>
+      ) : formOpen ? null : (
+        <EmptyState
+          icon={DropletIcon}
+          title="Nog geen tankbeurten"
+          subtitle="Registreer elke beurt en zie je verbruik als 1 op X (km per liter)."
+        />
+      )}
+    </ScrollView>
   );
 }
 
@@ -452,7 +453,15 @@ const styles = StyleSheet.create({
   scanNote: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 12, marginTop: 6 },
   scanHint: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5, marginTop: 4 },
   listHeader: { ...typography.eyebrow, marginBottom: spacing.s },
-  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, marginBottom: spacing.m },
+  logsCard: { padding: 0, overflow: 'hidden' },
+  row: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
+    paddingVertical: spacing.m,
+    paddingHorizontal: spacing.l,
+  },
+  rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   rowTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 14.5, fontWeight: '600' },
   rowSub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 1 },
 });

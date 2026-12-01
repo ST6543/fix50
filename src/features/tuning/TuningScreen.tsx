@@ -26,6 +26,7 @@ import {
 } from '@/components/icons';
 import { FadeInView } from '@/components/motion';
 import { useScooters } from '@/hooks/useScooters';
+import { scooterContextLabel } from '@/lib/format';
 import { useTuningData } from '@/hooks/useAppData';
 import * as tuningService from '@/services/tuning';
 import { colors, fonts, radii, spacing } from '@/theme';
@@ -87,7 +88,7 @@ export default function TuningScreen({ embedded = false }: { embedded?: boolean 
     <SafeAreaView style={styles.safe} edges={embedded ? [] : ['top']}>
       <ScrollView contentContainerStyle={styles.content}>
         <PageHeadline
-          eyebrow="Afstellen en meten"
+          eyebrow={scooterContextLabel(activeScooter)}
           title="Tuningwerkplaats"
           sub="Je setup, het gereedschap eromheen en je opgeslagen varianten."
         />
