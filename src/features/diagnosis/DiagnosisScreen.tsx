@@ -5,10 +5,10 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
 
-import { Button, Card, Chip, Eyebrow, IconTile, MetricCard, SectionTitle, StatTile } from '@/components/ui';
+import { Button, Card, Chip, IconTile, PageHeadline, SectionTitle } from '@/components/ui';
 import { MiniBarChart } from '@/components/charts';
 import { CountUp, FadeInView } from '@/components/motion';
-import { ChatIcon, MotoIcon, TimerIcon, TrendingUpIcon } from '@/components/icons';
+import { ChatIcon, MotoIcon } from '@/components/icons';
 import { useScooters } from '@/hooks/useScooters';
 import { CHAT_QUICK_ACTIONS } from '@/constants/branding';
 import * as chatService from '@/services/chat';
@@ -63,27 +63,48 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content}>
           <FadeInView>
-            <Eyebrow>Stap voor stap storingshulp</Eyebrow>
-            <Text style={typography.title}>Diagnose-assistent</Text>
-            <Text style={styles.sub}>
-              Beschrijf in gewone woorden wat er mis is. Bijvoorbeeld: "Mijn AM6 start wel maar valt meteen uit."
-            </Text>
+            <PageHeadline
+              eyebrow="Stap voor stap storingshulp"
+              title="Diagnose-assistent"
+              sub='Beschrijf in gewone woorden wat er mis is. Bijvoorbeeld: "Mijn AM6 start wel maar valt meteen uit."'
+            />
           </FadeInView>
 
-          {/* Hero-metric: totaal aantal diagnoses, telt op bij binnenkomst */}
+          {/* Cijfers in één rustige kaart: geen gekleurde tegels ernaast, want
+              het oranje is op dit scherm voor de actie (Chat openen). */}
           <FadeInView index={1}>
-            <MetricCard
-              label="Diagnoses tot nu toe"
-              value={loaded ? <CountUp value={total} /> : '—'}
-              caption={
-                sessions && sessions[0]
+            <Card>
+              <Text style={typography.eyebrow}>Diagnoses tot nu toe</Text>
+              <View style={styles.heroValueRow}>
+                {loaded ? (
+                  <CountUp value={total} style={styles.heroValue} />
+                ) : (
+                  <Text style={styles.heroValue}>—</Text>
+                )}
+              </View>
+              <Text style={styles.heroCaption}>
+                {sessions && sessions[0]
                   ? `Laatste activiteit: ${timeAgo(sessions[0].updated_at)}`
                   : loaded
                     ? 'Nog geen gesprekken gestart'
-                    : undefined
-              }
-              style={styles.hero}
-            />
+                    : ' '}
+              </Text>
+              <View style={styles.heroSplit}>
+                <View style={styles.heroSplitCell}>
+                  <Text style={styles.heroSplitValue}>
+                    {weekActivity.reduce((a, d) => a + d.value, 0)}
+                  </Text>
+                  <Text style={styles.heroSplitLabel}>deze week</Text>
+                </View>
+                <View style={styles.heroSplitDivider} />
+                <View style={styles.heroSplitCell}>
+                  <Text style={styles.heroSplitValue}>
+                    {sessions ? sessions.filter((s) => isThisMonth(s.updated_at)).length : 0}
+                  </Text>
+                  <Text style={styles.heroSplitLabel}>deze maand</Text>
+                </View>
+              </View>
+            </Card>
           </FadeInView>
 
           {failed ? (
@@ -105,25 +126,6 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
             </Card>
           ) : null}
 
-          {/* Stat-tiles: echte cijfers uit de chatgeschiedenis */}
-          <FadeInView index={2}>
-            <View style={styles.statRow}>
-              <StatTile icon={ChatIcon} label="Gesprekken" value={total} tone="primary" />
-              <StatTile
-                icon={TrendingUpIcon}
-                label="Deze week"
-                value={weekActivity.reduce((a, d) => a + d.value, 0)}
-                tone="info"
-              />
-              <StatTile
-                icon={TimerIcon}
-                label="Deze maand"
-                value={sessions ? sessions.filter((s) => isThisMonth(s.updated_at)).length : 0}
-                tone="neutral"
-              />
-            </View>
-          </FadeInView>
-
           {/* 7-daagse activiteit */}
           <FadeInView index={3}>
             <SectionTitle>Activiteit — laatste 7 dagen</SectionTitle>
@@ -141,8 +143,8 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
             {activeScooter ? (
               <Card style={styles.scooterCard}>
                 <View style={styles.scooterRow}>
-                  <IconTile tone="primary">
-                    <MotoIcon size={20} color={colors.primary} />
+                  <IconTile tone="neutral">
+                    <MotoIcon size={20} color={colors.textMuted} />
                   </IconTile>
                   <View style={styles.scooterText}>
                     <Text style={styles.scooterLabel}>Analyseren bij</Text>
@@ -194,10 +196,34 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.l, paddingBottom: spacing.xxl },
-  sub: { color: colors.textMuted, marginTop: spacing.xs, lineHeight: 20 },
-  hero: { marginTop: spacing.xl },
-  statRow: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
+  content: { padding: spacing.xl, paddingBottom: spacing.xxl },
+  heroValueRow: { marginTop: spacing.xs },
+  heroValue: {
+    fontFamily: fonts.displayBold,
+    fontSize: 40,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: -1,
+  },
+  heroCaption: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5, marginTop: 2 },
+  heroSplit: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.l,
+    marginTop: spacing.l,
+    paddingTop: spacing.m,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  heroSplitCell: { flex: 1 },
+  heroSplitValue: {
+    fontFamily: fonts.displayBold,
+    fontSize: 17,
+    fontWeight: '700',
+    color: colors.text,
+  },
+  heroSplitLabel: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5, marginTop: 1 },
+  heroSplitDivider: { width: 1, height: 28, backgroundColor: colors.borderSoft },
   chartCard: { paddingVertical: spacing.l },
   hint: { color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.l },
   loadErrorCard: { marginTop: spacing.m, borderColor: 'rgba(239,68,68,0.32)' },

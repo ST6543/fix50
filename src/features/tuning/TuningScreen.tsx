@@ -5,7 +5,15 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
 
-import { Badge, Button, Card, EmptyState, SectionTitle, SkeletonScreen } from '@/components/ui';
+import {
+  Badge,
+  Button,
+  Card,
+  EmptyState,
+  PageHeadline,
+  SectionTitle,
+  SkeletonScreen,
+} from '@/components/ui';
 import {
   ChevronRightIcon,
   ClipboardIcon,
@@ -78,7 +86,11 @@ export default function TuningScreen({ embedded = false }: { embedded?: boolean 
   return (
     <SafeAreaView style={styles.safe} edges={embedded ? [] : ['top']}>
       <ScrollView contentContainerStyle={styles.content}>
-        <Text style={styles.sectionEyebrow}>Tuningwerkplaats</Text>
+        <PageHeadline
+          eyebrow="Afstellen en meten"
+          title="Tuningwerkplaats"
+          sub="Je setup, het gereedschap eromheen en je opgeslagen varianten."
+        />
         <View style={styles.navRow}>
           <Button label="Nieuwe setup" onPress={() => navigation.navigate('SetupDetail', {})} style={styles.navBtn} />
           <Button
@@ -165,9 +177,14 @@ export default function TuningScreen({ embedded = false }: { embedded?: boolean 
               </View>
               <Text style={styles.hint}>{Object.keys(s.parts ?? {}).length} onderdelen</Text>
               <View style={styles.setupActions}>
-                <Button label="Bekijken" onPress={() => navigation.navigate('SetupDetail', { setupId: s.id })} style={styles.setupBtn} />
+                <Button
+                  label="Bekijken"
+                  variant="secondary"
+                  onPress={() => navigation.navigate('SetupDetail', { setupId: s.id })}
+                  style={styles.setupBtn}
+                />
                 {!s.is_active ? (
-                  <Button label="Activeren" variant="secondary" onPress={() => handleActivate(s)} style={styles.setupBtn} />
+                  <Button label="Activeren" variant="ghost" onPress={() => handleActivate(s)} style={styles.setupBtn} />
                 ) : null}
                 <Button label="Verwijder" variant="ghost" onPress={() => handleDelete(s)} style={styles.setupBtn} />
               </View>
@@ -183,7 +200,7 @@ export default function TuningScreen({ embedded = false }: { embedded?: boolean 
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.l, paddingBottom: spacing.xxl },
+  content: { padding: spacing.xl, paddingBottom: spacing.xxl },
   setupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.m },
   setupCell: { width: '30%' },
   setupKey: { color: colors.textMuted, fontSize: 12 },
@@ -194,16 +211,7 @@ const styles = StyleSheet.create({
   setupName: { color: colors.text, fontWeight: '700', fontSize: 16 },
   setupActions: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
   setupBtn: { flex: 1, minHeight: 40 },
-  navRow: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.s, marginBottom: spacing.l },
-  sectionEyebrow: {
-    color: colors.primary,
-    fontFamily: fonts.display,
-    fontSize: 12.5,
-    fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    marginBottom: spacing.xs,
-  },
+  navRow: { flexDirection: 'row', gap: spacing.s, marginBottom: spacing.l },
   navBtn: { flex: 1 },
   toolsCard: { paddingVertical: spacing.xs, paddingHorizontal: 0, overflow: 'hidden', marginBottom: spacing.l },
   toolRow: {
