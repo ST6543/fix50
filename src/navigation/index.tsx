@@ -221,7 +221,7 @@ export default function AppNavigator() {
             <Stack.Screen name="SetupComparison" component={SetupComparisonScreen} options={{ title: 'Setups vergelijken' }} />
             <Stack.Screen name="PerformanceRun" component={PerformanceRunScreen} options={{ title: 'GPS-test' }} />
             <Stack.Screen name="PerformanceResult" component={PerformanceResultScreen} options={{ title: 'Resultaat' }} />
-            <Stack.Screen name="PerformanceHistory" component={PerformanceHistoryScreen} options={{ title: 'Metingsgeschiedenis' }} />
+            <Stack.Screen name="PerformanceHistory" component={PerformanceHistoryScreen} options={{ title: 'Meetgeschiedenis' }} />
             <Stack.Screen name="ScooterDetail" component={ScooterDetailScreen} options={{ title: 'Scooter' }} />
             <Stack.Screen name="EditScooter" component={EditScooterScreen} options={{ title: 'Scooter' }} />
             <Stack.Screen name="Timeline" component={TimelineScreen} options={{ title: 'Tijdlijn' }} />

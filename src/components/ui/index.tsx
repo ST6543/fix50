@@ -323,54 +323,6 @@ export function Ring({
   );
 }
 
-// ── MetricCard — hero-metric met eyebrow, grote display-waarde ─
-export function MetricCard({
-  label,
-  value,
-  unit,
-  progress,
-  icon,
-  caption,
-  style,
-}: {
-  label: string;
-  /** String of node — bijv. <CountUp value={x} /> uit '@/components/motion'. */
-  value: React.ReactNode;
-  unit?: string;
-  /** Optionele voortgang 0…1 voor de ring rondom de waarde. */
-  progress?: number;
-  icon?: React.ReactNode;
-  caption?: string;
-  style?: StyleProp<ViewStyle>;
-}) {
-  return (
-    <Card style={[styles.metric, style]}>
-      <View style={styles.metricTop}>
-        <Text style={typography.eyebrowBrand}>{label}</Text>
-        {icon}
-      </View>
-      <View style={styles.metricRow}>
-        {typeof progress === 'number' ? (
-          <Ring progress={progress} size={76} strokeWidth={5}>
-            <View style={styles.metricCenter}>
-              <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit>
-                {value}
-              </Text>
-              {unit ? <Text style={styles.metricUnit}>{unit}</Text> : null}
-            </View>
-          </Ring>
-        ) : (
-          <View style={styles.metricValueRow}>
-            <Text style={[typography.metric, styles.metricValue]}>{value}</Text>
-            {unit ? <Text style={styles.metricUnit}>{unit}</Text> : null}
-          </View>
-        )}
-      </View>
-      {caption ? <Text style={styles.metricCaption}>{caption}</Text> : null}
-    </Card>
-  );
-}
-
 // ── Slider — sleepbare baan met optionele doelmarkering ─────
 /** Web-props die react-native-web doorgeeft maar die niet in ViewProps staan. */
 type WebKeyboardProps = {
@@ -740,39 +692,16 @@ export function LoadError({
 }
 
 /** Compacte schermkop voor tabs: één titel, één regel context. */
-export function TabHeader({
-  title,
-  subtitle,
-  right,
-  compact = false,
-}: {
-  title: string;
-  subtitle?: string;
-  right?: React.ReactNode;
-  /**
-   * Kleine variant: de tabnaam als rustig label. Gebruik dit op tabbladen waar
-   * het scherm zelf al een grote PageHeadline zet, zodat er één grote kop is.
-   */
-  compact?: boolean;
-}) {
-  if (compact) {
-    return (
-      <View style={styles.tabHeaderCompact}>
-        <Text style={styles.tabHeaderCompactTitle} numberOfLines={1}>
-          {title}
-        </Text>
-        {right}
-      </View>
-    );
-  }
-
+/**
+ * Kleine tabnaam boven de segmentbalk. Bewust geen grote kop: het scherm zelf
+ * zet de PageHeadline, zodat er één grote titel per tabblad is.
+ */
+export function TabHeader({ title }: { title: string }) {
   return (
     <View style={styles.tabHeader}>
-      <View style={styles.tabHeaderText}>
-        <Text style={styles.tabHeaderTitle}>{title}</Text>
-        {subtitle ? <Text style={styles.tabHeaderSub}>{subtitle}</Text> : null}
-      </View>
-      {right}
+      <Text style={styles.tabHeaderTitle} numberOfLines={1}>
+        {title}
+      </Text>
     </View>
   );
 }
@@ -966,19 +895,6 @@ const styles = StyleSheet.create({
     lineHeight: 17,
     marginTop: 3,
   },
-  metric: { padding: spacing.xl },
-  metricTop: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  metricRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.s },
-  metricValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s },
-  metricCenter: { alignItems: 'center' },
-  metricValue: { color: colors.text },
-  metricUnit: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 13,
-    fontWeight: '500',
-  },
-  metricCaption: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, marginTop: spacing.m },
   inputWrap: { marginBottom: spacing.m },
   inputLabel: { ...typography.eyebrow, marginBottom: spacing.xs },
   inputHint: {
@@ -1025,45 +941,14 @@ const styles = StyleSheet.create({
   errorText: { color: colors.danger, fontFamily: fonts.body, fontSize: 13, marginTop: spacing.xs },
   empty: { alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl },
-  tabHeader: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.m,
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.m,
-    paddingBottom: spacing.xs,
-  },
-  tabHeaderText: { flex: 1 },
-  tabHeaderCompact: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: spacing.m,
-    paddingHorizontal: layout.screenPadding,
-    paddingTop: spacing.s,
-  },
-  tabHeaderCompactTitle: {
-    flex: 1,
+  tabHeader: { paddingHorizontal: layout.screenPadding, paddingTop: spacing.s },
+  tabHeaderTitle: {
     fontFamily: fonts.display,
     fontSize: 12.5,
     fontWeight: '600',
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textSubtle,
-  },
-  tabHeaderTitle: {
-    fontFamily: fonts.displayBold,
-    fontSize: 29,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -0.9,
-    lineHeight: 33,
-  },
-  tabHeaderSub: {
-    fontFamily: fonts.body,
-    fontSize: 13.5,
-    lineHeight: 19,
-    color: colors.textMuted,
-    marginTop: 2,
   },
   skeletonScreen: {
     flex: 1,

@@ -1,4 +1,4 @@
-/** Metingsgeschiedenis — alle runs met GPS-kwaliteit. */
+/** Meetgeschiedenis — alle runs met GPS-kwaliteit. */
 import React, { useCallback } from 'react';
 import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';

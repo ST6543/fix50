@@ -129,7 +129,7 @@ export default function ProfileScreen() {
               accessibilityLabel="Profielfoto wijzigen"
               onPress={pickAvatarSource}
               disabled={photoBusy}
-              style={({ pressed }) => [styles.avatarWrap, pressed && { opacity: 0.85 }]}
+              style={({ pressed }) => (pressed ? { opacity: 0.85 } : undefined)}
             >
               {avatarSrc ? (
                 <Image source={{ uri: avatarSrc }} style={styles.avatarImage} resizeMode="cover" />
@@ -201,7 +201,6 @@ const styles = StyleSheet.create({
   profileCard: { paddingVertical: spacing.l },
   profileRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.l },
   profileText: { flex: 1 },
-  avatarWrap: {},
   avatarImage: {
     width: 76,
     height: 76,

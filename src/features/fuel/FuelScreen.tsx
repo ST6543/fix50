@@ -15,7 +15,7 @@ import {
   PageHeadline,
   SkeletonScreen,
 } from '@/components/ui';
-import { CameraIcon, DropletIcon, ImageIcon, PlusIcon, SendIcon } from '@/components/icons';
+import { CameraIcon, DropletIcon, PlusIcon, SendIcon } from '@/components/icons';
 import * as ImagePicker from 'expo-image-picker';
 import { shrinkForScan } from '@/lib/image-shrink';
 import {
@@ -27,7 +27,7 @@ import { shareFuelLog } from '@/lib/export';
 import { useScooters } from '@/hooks/useScooters';
 import { addFuelLog, computeFuelStats, deleteFuelLog, formatCents, formatKmPerLiter, formatLPer100km, listFuelLogs } from '@/services/fuel';
 import { fuelLogSchema, eurosToCents, euroSchema } from '@/lib/validation';
-import { formatDate } from '@/lib/format';
+import { formatDate, scooterContextLabel } from '@/lib/format';
 import { colors, fonts, spacing, typography } from '@/theme';
 import type { FuelLog } from '@/types';
 
@@ -240,8 +240,8 @@ export default function FuelScreen() {
         <View>
           {/* Kop zonder de tabnaam te herhalen: het segment heet al "Tankbeurten". */}
           <PageHeadline
-            eyebrow="Verbruik en kosten"
-            title="Tankboek"
+            eyebrow={scooterContextLabel(scooter)}
+            title="Verbruik en kosten"
             sub="Elke beurt erbij en je ziet wat je scooter echt verbruikt — als 1 op X."
           />
           {queuedNote ? <Text style={styles.queuedNote}>{queuedNote}</Text> : null}
@@ -444,7 +444,6 @@ const styles = StyleSheet.create({
   statsRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start' },
   statValue: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, letterSpacing: -0.3, marginTop: 2 },
   statSub: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5, marginTop: 2 },
-  addBtn: { marginTop: spacing.xs },
   trendWrap: { gap: spacing.s, marginTop: spacing.m, paddingTop: spacing.m, borderTopWidth: 1, borderTopColor: colors.borderSoft },
   formCard: { marginBottom: spacing.m },
   formRow: { flexDirection: 'row', gap: spacing.s },

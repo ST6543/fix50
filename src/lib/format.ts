@@ -29,6 +29,17 @@ export function longDateLabel(date: Date): string {
   return `${WEEKDAYS_NL[date.getDay()] ?? ''} ${date.getDate()} ${MONTHS_NL[date.getMonth()] ?? ''}`;
 }
 
+/**
+ * "Aerox · AM6 · 2T" — de grijze contextregel boven een schermkop.
+ * Zonder scooter is er geen context en dus geen regel.
+ */
+export function scooterContextLabel(
+  scooter: { name: string | null; engine_type: string | null; fuel_system: string | null } | null,
+): string {
+  if (!scooter) return '';
+  return [scooter.name, scooter.engine_type, scooter.fuel_system].filter(Boolean).join(' · ');
+}
+
 /** "november 2026" — voor "lid sinds" en andere maand-and-jaar-labels. */
 export function monthYearLabel(date: Date): string {
   return `${MONTHS_NL[date.getMonth()] ?? ''} ${date.getFullYear()}`;

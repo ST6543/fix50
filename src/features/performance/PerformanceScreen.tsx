@@ -21,7 +21,13 @@ import { AlertCircleIcon, FlagIcon, GaugeIcon, ShieldIcon, TimerIcon, TrendingUp
 import * as perfService from '@/services/performance';
 import { useScooters } from '@/hooks/useScooters';
 import { usePerformanceData } from '@/hooks/useAppData';
-import { formatDistance, formatSeconds, formatSpeed, timeAgo } from '@/lib/format';
+import {
+  formatDistance,
+  formatSeconds,
+  formatSpeed,
+  scooterContextLabel,
+  timeAgo,
+} from '@/lib/format';
 import { colors, fonts, radii, spacing, typography } from '@/theme';
 
 type Nav = AppNav;
@@ -48,14 +54,8 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
       <ScrollView contentContainerStyle={styles.content}>
         {/* Kop zonder de tabnaam te herhalen: het segment heet al "GPS-test". */}
         <PageHeadline
-          eyebrow={
-            activeScooter
-              ? [activeScooter.name, activeScooter.engine_type, activeScooter.fuel_system]
-                  .filter(Boolean)
-                  .join(' · ')
-              : 'Metingen'
-          }
-          title="Sprintmetingen"
+          eyebrow={scooterContextLabel(activeScooter)}
+          title="Metingen"
           sub="Meet 0–50, 0–80 en topsnelheid — als indicatie, niet als labwaarde."
         />
 

@@ -12,7 +12,7 @@ import { ChatIcon, MotoIcon } from '@/components/icons';
 import { useScooters } from '@/hooks/useScooters';
 import { CHAT_QUICK_ACTIONS } from '@/constants/branding';
 import * as chatService from '@/services/chat';
-import { activityLast7Days, timeAgo } from '@/lib/format';
+import { activityLast7Days, scooterContextLabel, timeAgo } from '@/lib/format';
 import { colors, fonts, spacing, typography } from '@/theme';
 import type { ChatSession } from '@/types';
 
@@ -64,13 +64,7 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
         <ScrollView contentContainerStyle={styles.content}>
           <FadeInView>
             <PageHeadline
-              eyebrow={
-                activeScooter
-                  ? [activeScooter.name, activeScooter.engine_type, activeScooter.fuel_system]
-                      .filter(Boolean)
-                      .join(' · ')
-                  : 'Diagnose'
-              }
+              eyebrow={scooterContextLabel(activeScooter)}
               title="Diagnose-assistent"
               sub='Beschrijf wat er mis is — bijvoorbeeld: "hij start wel, maar valt meteen uit".'
             />
