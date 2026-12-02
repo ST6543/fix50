@@ -275,23 +275,25 @@ export default function HomeScreen() {
         {activeScooter ? (
           <FadeInView>
             <Card style={styles.hero}>
-              {/* Voertuig-hero: scooter centraal (grote foto, naam + status eronder) */}
+              {/* Voertuig-hero: scooter centraal, foto vult de hele kaart-breedte */}
               <View style={styles.vehicleHero}>
                 {scooterPhotoSrc ? (
                   <Image source={{ uri: scooterPhotoSrc }} style={styles.vehiclePhotoLarge} resizeMode="contain" />
                 ) : (
                   <View style={styles.vehiclePhotoLargeFallback}>
-                    <MotoIcon size={56} color={colors.textMuted} />
+                    <MotoIcon size={72} color={colors.textMuted} />
                   </View>
                 )}
-                <Text style={styles.vehicleNameLarge} numberOfLines={1}>
-                  {[activeScooter.brand, activeScooter.model].filter(Boolean).join(' ') || activeScooter.name}
-                </Text>
-                <Text style={styles.vehicleSubLarge} numberOfLines={1}>
-                  {activeScooter.engine_type ? `${activeScooter.engine_type} · ${activeScooter.fuel_system ?? ''}`.trim() : 'Setup'}
-                </Text>
-                <View style={styles.statusWrap}>
-                  <Badge label={overdue.length > 0 ? `${overdue.length} te laat` : 'Actief'} tone={overdue.length > 0 ? 'danger' : 'success'} dot />
+                <View style={styles.vehicleInfoBlock}>
+                  <Text style={styles.vehicleNameLarge} numberOfLines={1}>
+                    {[activeScooter.brand, activeScooter.model].filter(Boolean).join(' ') || activeScooter.name}
+                  </Text>
+                  <Text style={styles.vehicleSubLarge} numberOfLines={1}>
+                    {activeScooter.engine_type ? `${activeScooter.engine_type} · ${activeScooter.fuel_system ?? ''}`.trim() : 'Setup'}
+                  </Text>
+                  <View style={styles.statusWrap}>
+                    <Badge label={overdue.length > 0 ? `${overdue.length} te laat` : 'Actief'} tone={overdue.length > 0 ? 'danger' : 'success'} dot />
+                  </View>
                 </View>
               </View>
 
@@ -576,25 +578,23 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontFamily: fonts.displayBold, fontSize: 15, fontWeight: '700', color: colors.primary },
 
-  // Hero (Automind-stijl): scooter centraal
-  hero: { gap: spacing.l },
-  vehicleHero: { alignItems: 'center', gap: spacing.s, paddingVertical: spacing.s },
+  // Hero (Automind-stijl): scooter centraal, foto vult de kaart
+  hero: { gap: spacing.l, overflow: 'hidden' },
+  vehicleHero: { marginHorizontal: -layout.cardPadding, marginTop: -layout.cardPadding, marginBottom: spacing.m, gap: spacing.m, alignItems: 'center' },
   vehiclePhotoLarge: {
     width: '100%',
-    height: 180,
-    borderRadius: radii.l,
+    height: 240,
+    backgroundColor: colors.surfaceAlt,
   },
   vehiclePhotoLargeFallback: {
     width: '100%',
-    height: 180,
-    borderRadius: radii.l,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
+    height: 240,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  vehicleNameLarge: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, letterSpacing: -0.3, marginTop: spacing.s },
+  vehicleInfoBlock: { alignItems: 'center', gap: 4, paddingHorizontal: layout.cardPadding },
+  vehicleNameLarge: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, letterSpacing: -0.3 },
   vehicleSubLarge: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5 },
   statusWrap: { alignItems: 'center', marginTop: 2 },
   gaugeRow: { flexDirection: 'row', gap: spacing.m, marginTop: spacing.s },
