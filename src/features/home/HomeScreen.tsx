@@ -1,8 +1,9 @@
-/** Home-dashboard — persoonlijke begroeting, scooter-hero, signalen, verwachting en sprint. */
+/** Home-dashboard — Dribbble "Automind"-stijl: voertuig-hero, twee gauges, diagnostische tegels, diagnose-knop. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
+import Svg, { Circle } from 'react-native-svg';
 import type { AppNav, TabNav } from '@/navigation/types';
 
 import {
@@ -18,7 +19,7 @@ import { SpeedChart } from '@/components/charts';
 import SyncBanner from '@/components/SyncBanner';
 import { FadeInView } from '@/components/motion';
 import { notifyDeterioration } from '@/services/notifications';
-import { ChevronRightIcon, GaugeIcon, MotoIcon, WarningIcon } from '@/components/icons';
+import { ChevronRightIcon, GaugeIcon, MotoIcon, WarningIcon, DropletIcon, ClipboardIcon } from '@/components/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useScooters } from '@/hooks/useScooters';
 import { useMaintenanceData, usePerformanceData, useTuningData } from '@/hooks/useAppData';
@@ -41,6 +42,62 @@ function greetingFor(date: Date): string {
   return 'Goedenavond';
 }
 
+/** Cirkelvormige gauge (Automind-stijl): ring met voortgang + centrale waarde. */
+function CircularGauge({
+  value,
+  unit,
+  label,
+  progress,
+  color = colors.primary,
+}: {
+  value: string;
+  unit: string;
+  label: string;
+  progress: number; // 0..1
+  color?: string;
+}) {
+  const size = 108;
+  const stroke = 8;
+  const r = (size - stroke) / 2;
+  const c = 2 * Math.PI * r;
+  const clamped = Math.max(0, Math.min(1, progress));
+  const dash = c * clamped;
+  return (
+    <View style={gaugeStyles.wrap}>
+      <Svg width={size} height={size}>
+        <Circle cx={size / 2} cy={size / 2} r={r} stroke={colors.surfaceAlt} strokeWidth={stroke} fill="none" />
+        <Circle
+          cx={size / 2}
+          cy={size / 2}
+          r={r}
+          stroke={color}
+          strokeWidth={stroke}
+          fill="none"
+          strokeDasharray={`${dash} ${c - dash}`}
+          strokeLinecap="round"
+          rotation={-90}
+          origin={`${size / 2}, ${size / 2}`}
+        />
+      </Svg>
+      <View style={gaugeStyles.center} pointerEvents="none">
+        <Text style={gaugeStyles.value} numberOfLines={1} adjustsFontSizeToFit>
+          {value}
+        </Text>
+        <Text style={gaugeStyles.unit}>{unit}</Text>
+      </View>
+      <Text style={gaugeStyles.label}>{label}</Text>
+    </View>
+  );
+}
+
+const gaugeStyles = StyleSheet.create({
+  wrap: { alignItems: 'center', flex: 1 },
+  center: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 22, alignItems: 'center', justifyContent: 'center' },
+  value: { fontFamily: fonts.displayBold, fontSize: 18, fontWeight: '700', color: colors.text, letterSpacing: -0.4 },
+  unit: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 10.5, marginTop: 1 },
+  label: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5, marginTop: spacing.s, textAlign: 'center' },
+});
+
 export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const tabNav = useNavigation<TabNav>();
@@ -59,9 +116,7 @@ export default function HomeScreen() {
   const { setups } = useTuningData();
   const { runs } = usePerformanceData();
   const [fuelStats, setFuelStats] = useState<FuelStats | null>(null);
-  /** Tijdelijke signed URL van de foto van het actieve voertuig (bucket is privé). */
   const [scooterPhotoSrc, setScooterPhotoSrc] = useState<string | null>(null);
-  /** Fase B: AI-verwoording per signaal-index; null = vaste teksten tonen. */
   const [aiVer, setAiVer] = useState<AiVerwoordingItem[] | null>(null);
 
   useFocusEffect(
@@ -85,7 +140,6 @@ export default function HomeScreen() {
     }, [activeScooter, refreshData]),
   );
 
-  // Alle onderhouds-, tuning- en meetcijfers komen uit dezelfde gedeelde snapshot.
   const forecastFull = useMemo(
     () => (activeScooter ? buildWeekForecast(schedules, items, km, activeScooter.avg_km_per_week) : []),
     [activeScooter, schedules, items, km],
@@ -113,7 +167,6 @@ export default function HomeScreen() {
   );
   const displayInsights = useMemo(() => applyAiVerwoording(insights, aiVer), [insights, aiVer]);
 
-  // Fase B: AI-verwoording (stil — offline/rate-limit geeft de vaste teksten).
   useEffect(() => {
     if (!activeScooter || insights.length === 0) {
       setAiVer(null);
@@ -130,14 +183,12 @@ export default function HomeScreen() {
     };
   }, [activeScooter?.id, insights]);
 
-  // Fase C: push bij verslechtering — best-effort, max 1× per week per signaal.
   useEffect(() => {
     if (activeScooter && insights.length > 0) {
       notifyDeterioration(activeScooter.id, insights).catch(() => undefined);
     }
   }, [activeScooter?.id, insights]);
 
-  // Foto van het actieve voertuig: per pad een tijdelijke signed URL tekenen.
   useEffect(() => {
     let cancelled = false;
     const stored = activeScooter?.image_url;
@@ -170,7 +221,6 @@ export default function HomeScreen() {
   const hasRisk = insights.some((i) => i.severity === 'risico');
   const openTasks = weekTasks.length;
 
-  /** Doorklik: elk signaal opent het scherm waar je actie kunt ondernemen. */
   function handleSignalPress(ins: Insight) {
     switch (ins.kind) {
       case 'onderhoud':
@@ -186,10 +236,25 @@ export default function HomeScreen() {
     }
   }
 
+  // Diagnostische tegels (Automind-stijl) — data uit bestaande hooks.
+  const diagnosticTiles: { label: string; value: string; icon: React.ReactNode }[] = activeScooter
+    ? [
+        { label: 'Kilometerstand', value: `${formatKmShort(km)} km`, icon: <GaugeIcon size={16} color={colors.textMuted} /> },
+        { label: 'Km per week', value: activeScooter.avg_km_per_week ? `${formatKmShort(activeScooter.avg_km_per_week)}` : '—', icon: <GaugeIcon size={16} color={colors.textMuted} /> },
+        { label: 'Open taken', value: `${openTasks}`, icon: <ClipboardIcon size={16} color={colors.textMuted} /> },
+        { label: 'Verbruik', value: fuelStats?.avgLPer100km != null ? `${fuelStats.avgLPer100km.toFixed(1)} L/100` : '—', icon: <DropletIcon size={16} color={colors.textMuted} /> },
+        { label: 'Status', value: overdue.length > 0 ? `${overdue.length} te laat` : 'In orde', icon: <WarningIcon size={16} color={overdue.length > 0 ? colors.danger : colors.success} /> },
+        { label: 'Laatste meting', value: lastRun?.t0_50_s != null ? `${lastRun.t0_50_s.toFixed(1)} s` : '—', icon: <GaugeIcon size={16} color={colors.textMuted} /> },
+      ]
+    : [];
+
+  // Volgende onderhoud: eerste forecast-item of "niets gepland".
+  const nextServiceLabel = firstTask ? firstTask.dueLabel : 'Niets gepland';
+  const nextServiceProgress = firstTask ? (firstTask.overdue ? 1 : 0.6) : 0.1;
+
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
       <ScrollView contentContainerStyle={styles.content} showsVerticalScrollIndicator={false}>
-        {/* Kop met begroeting — het eerste wat je ziet is persoonlijk, niet je scooter. */}
         <PageHeadline
           eyebrow={longDateLabel(now)}
           title={`${greetingFor(now)}${firstName ? `, ${firstName}` : ''}`}
@@ -205,96 +270,93 @@ export default function HomeScreen() {
           }
         />
 
-        {/* Nog niet verzonden wijzigingen — nooit stil verbergen. */}
         <SyncBanner />
 
-        {/* Scooter-hero met kilometerstand en de eerstvolgende actie */}
         {activeScooter ? (
           <FadeInView>
             <Card style={styles.hero}>
-              <View style={styles.heroHead}>
+              {/* Voertuig-hero: scooter centraal (grote foto, naam + status eronder) */}
+              <View style={styles.vehicleHero}>
                 {scooterPhotoSrc ? (
-                  <Image
-                    source={{ uri: scooterPhotoSrc }}
-                    style={styles.heroPhoto}
-                    resizeMode="cover"
-                  />
+                  <Image source={{ uri: scooterPhotoSrc }} style={styles.vehiclePhotoLarge} resizeMode="contain" />
                 ) : (
-                  <IconTile tone="neutral" size={42} radius={13}>
-                    <MotoIcon size={21} color={colors.textMuted} />
-                  </IconTile>
+                  <View style={styles.vehiclePhotoLargeFallback}>
+                    <MotoIcon size={56} color={colors.textMuted} />
+                  </View>
                 )}
-                <View style={styles.heroHeadText}>
-                  {/* Net als in het ontwerp: een neutraal label en de techniek
-                      als grijze meta-regel, niet als oranje accent. */}
-                  <Text style={typography.eyebrow} numberOfLines={1}>
-                    Actief voertuig
-                  </Text>
-                  <Text style={styles.heroTitle} numberOfLines={2}>
-                    {[activeScooter.brand, activeScooter.model].filter(Boolean).join(' ') ||
-                      activeScooter.name}
-                  </Text>
-                  <Text style={styles.heroMeta} numberOfLines={1}>
-                    {[activeScooter.engine_type, activeScooter.fuel_system].filter(Boolean).join(' · ') ||
-                      'Setup'}
-                  </Text>
+                <Text style={styles.vehicleNameLarge} numberOfLines={1}>
+                  {[activeScooter.brand, activeScooter.model].filter(Boolean).join(' ') || activeScooter.name}
+                </Text>
+                <Text style={styles.vehicleSubLarge} numberOfLines={1}>
+                  {activeScooter.engine_type ? `${activeScooter.engine_type} · ${activeScooter.fuel_system ?? ''}`.trim() : 'Setup'}
+                </Text>
+                <View style={styles.statusWrap}>
+                  <Badge label={overdue.length > 0 ? `${overdue.length} te laat` : 'Actief'} tone={overdue.length > 0 ? 'danger' : 'success'} dot />
                 </View>
-                <Badge
-                  label={overdue.length > 0 ? `${overdue.length} te laat` : 'In orde'}
-                  tone={overdue.length > 0 ? 'danger' : 'success'}
-                  dot
+              </View>
+
+              {/* Twee circulaire gauges */}
+              <View style={styles.gaugeRow}>
+                <CircularGauge
+                  value={formatKmShort(km)}
+                  unit="km"
+                  label="Kilometerstand"
+                  progress={Math.min(1, km / 200000)}
+                />
+                <CircularGauge
+                  value={nextServiceLabel === 'Niets gepland' ? '—' : (nextServiceLabel.split(' ')[0] ?? '—')}
+                  unit={nextServiceLabel === 'Niets gepland' ? '' : (nextServiceLabel.split(' ').slice(1).join(' ') || 'te gaan')}
+                  label="Volgende onderhoud"
+                  progress={nextServiceProgress}
+                  color={firstTask?.overdue ? colors.danger : colors.primary}
                 />
               </View>
 
-              <View style={styles.kmRow}>
-                <View style={styles.kmBlock}>
-                  <Text style={typography.eyebrow}>Kilometerstand</Text>
-                  <View style={styles.heroValueRow}>
-                    <Text style={typography.hero} numberOfLines={1} adjustsFontSizeToFit>
-                      {formatKmShort(km)}
+              {/* Diagnostische tegels (2×3) */}
+              <View style={styles.tileGrid}>
+                {diagnosticTiles.map((t) => (
+                  <View key={t.label} style={styles.tile}>
+                    <View style={styles.tileIcon}>{t.icon}</View>
+                    <Text style={styles.tileValue} numberOfLines={1} adjustsFontSizeToFit>
+                      {t.value}
                     </Text>
-                    <Text style={styles.heroUnit}>km</Text>
+                    <Text style={styles.tileLabel} numberOfLines={1}>
+                      {t.label}
+                    </Text>
                   </View>
-                  <Text style={styles.heroEstimate} numberOfLines={2}>
-                    {kmIsEstimated
-                      ? `± geschat · ${kmAnchor ?? 'op basis van je weekgemiddelde'}`
-                      : (kmAnchor ?? 'nog niet bijgewerkt')}
-                  </Text>
-                </View>
-                <Pressable
-                  accessibilityRole="button"
-                  onPress={() =>
-                    navigation.navigate(
-                      'EditScooter',
-                      activeScooter ? { scooterId: activeScooter.id } : undefined,
-                    )
-                  }
-                  style={({ pressed }) => [styles.kmAction, pressed && { opacity: 0.7 }]}
-                >
-                  <Text style={styles.kmActionLabel}>Bijwerken</Text>
-                </Pressable>
+                ))}
               </View>
 
-              <View style={styles.heroFooter}>
-                <View style={styles.heroFooterCell}>
-                  <Text style={styles.heroFooterValue}>{openTasks}</Text>
-                  <Text style={styles.heroFooterLabel}>open taken</Text>
+              {/* Diagnose-knop */}
+              <Pressable
+                accessibilityRole="button"
+                onPress={() => navigation.navigate('ChatDetail', { seedMessage: 'Mijn scooter start niet' })}
+                style={({ pressed }) => [styles.diagBtn, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.diagBtnLabel}>Diagnose starten</Text>
+                <ChevronRightIcon size={16} color={colors.onPrimary} />
+              </Pressable>
+
+              {/* Open taken + volgende stap (compact) */}
+              <View style={styles.footerRow}>
+                <View style={styles.footerCell}>
+                  <Text style={styles.footerValue}>{openTasks}</Text>
+                  <Text style={styles.footerLabel}>open taken</Text>
                 </View>
-                <View style={styles.heroFooterDivider} />
+                <View style={styles.footerDivider} />
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={firstTask ? `${firstTask.item.name} openen` : 'Onderhoud openen'}
                   disabled={!firstTask}
                   onPress={() =>
                     firstTask
                       ? navigation.navigate('MaintenanceDetail', { scheduleId: firstTask.schedule.id })
                       : tabNav.navigate('Werkplaats', { segment: 'onderhoud' })
                   }
-                  style={styles.nextTask}
+                  style={styles.footerNext}
                 >
-                  <View style={styles.nextTaskText}>
+                  <View style={{ flex: 1 }}>
                     <Text style={typography.eyebrow}>Volgende stap</Text>
-                    <Text style={styles.nextTaskTitle} numberOfLines={2}>
+                    <Text style={styles.footerNextTitle} numberOfLines={1}>
                       {firstTask ? firstTask.item.name : 'Alles is bij'}
                     </Text>
                   </View>
@@ -303,7 +365,6 @@ export default function HomeScreen() {
                   ) : (
                     <Badge label="Niets gepland" tone="neutral" />
                   )}
-                  <ChevronRightIcon size={16} color={colors.textMuted} />
                 </Pressable>
               </View>
             </Card>
@@ -330,14 +391,11 @@ export default function HomeScreen() {
           </FadeInView>
         )}
 
-        {/* Noodknop: directe diagnose (alleen als er geen risico-signalen zijn) */}
         {!hasRisk ? (
           <FadeInView index={1}>
             <Pressable
               accessibilityRole="button"
-              onPress={() =>
-                navigation.navigate('ChatDetail', { seedMessage: 'Mijn scooter start niet' })
-              }
+              onPress={() => navigation.navigate('ChatDetail', { seedMessage: 'Mijn scooter start niet' })}
               style={({ pressed }) => [styles.emergency, pressed && { opacity: 0.85 }]}
             >
               <IconTile tone="warning" size={34} radius={11}>
@@ -352,8 +410,6 @@ export default function HomeScreen() {
           </FadeInView>
         ) : null}
 
-        {/* Slimme signalen — fase A + B van het AI-plan: deterministische checks,
-            verwoord door de AI wanneer die beschikbaar is (stille fallback). */}
         {displayInsights.length > 0 ? (
           <FadeInView index={2}>
             <SectionTitle>Slimme signalen</SectionTitle>
@@ -395,7 +451,6 @@ export default function HomeScreen() {
           </FadeInView>
         ) : null}
 
-        {/* Voorspelling: over hoeveel weken is onderhoud verwacht */}
         {forecast.length > 0 ? (
           <FadeInView index={3}>
             <Card style={styles.forecast}>
@@ -418,26 +473,15 @@ export default function HomeScreen() {
                     key={f.schedule.id}
                     accessibilityRole="button"
                     accessibilityLabel={`${f.item.name} openen`}
-                    onPress={() =>
-                      navigation.navigate('MaintenanceDetail', { scheduleId: f.schedule.id })
-                    }
+                    onPress={() => navigation.navigate('MaintenanceDetail', { scheduleId: f.schedule.id })}
                     style={({ pressed }) => [styles.forecastRow, pressed && { opacity: 0.7 }]}
                   >
-                    <Text
-                      style={[styles.forecastName, f.overdue && styles.forecastOverdue]}
-                      numberOfLines={1}
-                    >
+                    <Text style={[styles.forecastName, f.overdue && styles.forecastOverdue]} numberOfLines={1}>
                       {f.item.name}
                     </Text>
                     <Badge
                       label={f.dueLabel}
-                      tone={
-                        f.overdue
-                          ? 'danger'
-                          : f.weeksUntilDue !== null && f.weeksUntilDue <= 2
-                            ? 'warning'
-                            : 'neutral'
-                      }
+                      tone={f.overdue ? 'danger' : f.weeksUntilDue !== null && f.weeksUntilDue <= 2 ? 'warning' : 'neutral'}
                     />
                   </Pressable>
                 ))}
@@ -454,7 +498,6 @@ export default function HomeScreen() {
           </FadeInView>
         ) : null}
 
-        {/* Sprint-kaart met curve */}
         {lastRun ? (
           <FadeInView index={4}>
             <Card style={styles.sprint}>
@@ -464,15 +507,11 @@ export default function HomeScreen() {
                   <Text style={styles.sprintTitle}>0–50 km/u</Text>
                   <Text style={styles.sprintMeta} numberOfLines={1}>
                     {timeAgo(lastRun.created_at)} · top{' '}
-                    {lastRun.max_speed_kmh != null
-                      ? `${Math.round(lastRun.max_speed_kmh)} km/u`
-                      : '—'}
+                    {lastRun.max_speed_kmh != null ? `${Math.round(lastRun.max_speed_kmh)} km/u` : '—'}
                   </Text>
                 </View>
                 <View style={styles.sprintValueRow}>
-                  <Text style={styles.sprintValue}>
-                    {lastRun.t0_50_s != null ? lastRun.t0_50_s.toFixed(1) : '--.-'}
-                  </Text>
+                  <Text style={styles.sprintValue}>{lastRun.t0_50_s != null ? lastRun.t0_50_s.toFixed(1) : '--.-'}</Text>
                   <Text style={styles.sprintUnit}>s</Text>
                 </View>
               </View>
@@ -503,9 +542,7 @@ export default function HomeScreen() {
               style={({ pressed }) => [styles.reminderRow, pressed && { opacity: 0.8 }]}
             >
               <Text style={styles.reminderText}>
-                {reminders.length === 1
-                  ? '1 openstaande herinnering'
-                  : `${reminders.length} openstaande herinneringen`}
+                {reminders.length === 1 ? '1 openstaande herinnering' : `${reminders.length} openstaande herinneringen`}
               </Text>
               <ChevronRightIcon size={15} color={colors.textMuted} />
             </Pressable>
@@ -515,6 +552,7 @@ export default function HomeScreen() {
     </SafeAreaView>
   );
 }
+
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
@@ -526,7 +564,6 @@ const styles = StyleSheet.create({
     width: '100%',
     alignSelf: 'center',
   },
-  // Kop
   avatar: {
     width: 42,
     height: 42,
@@ -539,87 +576,72 @@ const styles = StyleSheet.create({
   },
   avatarText: { fontFamily: fonts.displayBold, fontSize: 15, fontWeight: '700', color: colors.primary },
 
-  // Hero
+  // Hero (Automind-stijl): scooter centraal
   hero: { gap: spacing.l },
-  heroHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
-  heroHeadText: { flex: 1 },
-  heroPhoto: {
-    width: 42,
-    height: 42,
-    borderRadius: radii.m + 1,
+  vehicleHero: { alignItems: 'center', gap: spacing.s, paddingVertical: spacing.s },
+  vehiclePhotoLarge: {
+    width: '100%',
+    height: 180,
+    borderRadius: radii.l,
+  },
+  vehiclePhotoLargeFallback: {
+    width: '100%',
+    height: 180,
+    borderRadius: radii.l,
     borderWidth: 1,
     borderColor: colors.borderSoft,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  heroMeta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
-  heroTitle: {
-    fontFamily: fonts.displayBold,
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -0.3,
-    marginTop: 1,
-  },
-  kmRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.m },
-  kmBlock: { flex: 1 },
-  heroValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 6, marginTop: 2 },
-  heroUnit: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, fontWeight: '500' },
-  heroEstimate: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5, marginTop: 3, lineHeight: 16 },
-  kmAction: {
-    borderRadius: radii.pill,
+  vehicleNameLarge: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, letterSpacing: -0.3, marginTop: spacing.s },
+  vehicleSubLarge: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5 },
+  statusWrap: { alignItems: 'center', marginTop: 2 },
+  gaugeRow: { flexDirection: 'row', gap: spacing.m, marginTop: spacing.s },
+  tileGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, marginTop: spacing.s },
+  tile: {
+    width: '31%',
+    flexGrow: 1,
+    backgroundColor: colors.surfaceAlt,
     borderWidth: 1,
-    borderColor: colors.primaryBorder,
-    backgroundColor: colors.primarySubtle,
-    paddingHorizontal: spacing.m + 2,
-    paddingVertical: 7,
-    marginBottom: 18,
+    borderColor: colors.borderSoft,
+    borderRadius: radii.m,
+    padding: spacing.m,
+    gap: 4,
+    alignItems: 'flex-start',
   },
-  kmActionLabel: { color: colors.primary, fontFamily: fonts.display, fontSize: 12, fontWeight: '600' },
-  // Onder elkaar in plaats van naast elkaar: op een smal scherm hield de
-  // volgende stap anders maar een paar tekens breed over.
-  heroFooter: {
-    gap: spacing.s,
+  tileIcon: { marginBottom: 2 },
+  tileValue: { fontFamily: fonts.displayBold, fontSize: 15, fontWeight: '700', color: colors.text, letterSpacing: -0.2 },
+  tileLabel: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 10.5 },
+  diagBtn: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    backgroundColor: colors.primary,
+    borderRadius: radii.pill,
+    paddingVertical: 12,
+    marginTop: spacing.s,
+  },
+  diagBtnLabel: { color: colors.onPrimary, fontFamily: fonts.display, fontSize: 14, fontWeight: '600' },
+  footerRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
     paddingTop: spacing.m,
     borderTopWidth: 1,
     borderTopColor: colors.borderSoft,
   },
-  heroFooterCell: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s },
-  heroFooterValue: {
-    fontFamily: fonts.displayBold,
-    fontSize: 17,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -0.3,
-  },
-  heroFooterLabel: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5 },
-  heroFooterDivider: { height: 1, alignSelf: 'stretch', backgroundColor: colors.borderSoft },
-  nextTask: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 40 },
-  nextTaskText: { flex: 1 },
-  nextTaskTitle: {
-    fontFamily: fonts.display,
-    fontSize: 14.5,
-    fontWeight: '600',
-    color: colors.text,
-    marginTop: 2,
-    lineHeight: 19,
-  },
+  footerCell: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s },
+  footerValue: { fontFamily: fonts.displayBold, fontSize: 17, fontWeight: '700', color: colors.text, letterSpacing: -0.3 },
+  footerLabel: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5 },
+  footerDivider: { width: 1, height: 28, backgroundColor: colors.borderSoft },
+  footerNext: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: spacing.s, minHeight: 40 },
+  footerNextTitle: { fontFamily: fonts.display, fontSize: 14, fontWeight: '600', color: colors.text, marginTop: 2 },
 
-  // Lege staat
   emptyCard: { alignItems: 'center', gap: spacing.s, paddingVertical: spacing.xl },
-  emptyTitle: {
-    fontFamily: fonts.displayBold,
-    fontSize: 18,
-    fontWeight: '700',
-    color: colors.text,
-    marginTop: spacing.s,
-  },
-  emptySub: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 13,
-    lineHeight: 19,
-    textAlign: 'center',
-    maxWidth: 280,
-  },
+  emptyTitle: { fontFamily: fonts.displayBold, fontSize: 18, fontWeight: '700', color: colors.text, marginTop: spacing.s },
+  emptySub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, lineHeight: 19, textAlign: 'center', maxWidth: 280 },
   emptyAction: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -632,7 +654,6 @@ const styles = StyleSheet.create({
   },
   emptyActionLabel: { color: colors.onPrimary, fontFamily: fonts.display, fontSize: 13, fontWeight: '600' },
 
-  // Noodhulp
   emergency: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -647,15 +668,8 @@ const styles = StyleSheet.create({
   emergencyTitle: { fontFamily: fonts.display, fontSize: 14.5, fontWeight: '600', color: colors.text },
   emergencySub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5, marginTop: 1 },
 
-  // Slimme signalen
   signals: { paddingVertical: spacing.xs, paddingHorizontal: 0, overflow: 'hidden' },
-  signalRow: {
-    flexDirection: 'row',
-    alignItems: 'flex-start',
-    gap: spacing.m,
-    paddingVertical: spacing.m + 2,
-    paddingHorizontal: layout.cardPadding,
-  },
+  signalRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.m, paddingVertical: spacing.m + 2, paddingHorizontal: layout.cardPadding },
   signalRowBorder: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   signalDot: { width: 8, height: 8, borderRadius: 4, marginTop: 6, backgroundColor: colors.textMuted },
   signalDotDanger: { backgroundColor: colors.danger },
@@ -666,7 +680,6 @@ const styles = StyleSheet.create({
   signalDetail: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18 },
   signalEvidence: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11, marginTop: 1 },
 
-  // Verwachting
   forecast: { gap: spacing.m },
   forecastHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.m },
   forecastHeadText: { flex: 1 },
@@ -687,51 +700,22 @@ const styles = StyleSheet.create({
   forecastMore: { flexDirection: 'row', alignItems: 'center', gap: 4, minHeight: 32 },
   forecastMoreLabel: { color: colors.primary, fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600' },
 
-  // Sprint
   sprint: { gap: spacing.m },
   sprintHead: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.s },
   sprintHeadText: { flex: 1 },
-  sprintTitle: {
-    fontFamily: fonts.display,
-    fontSize: 16,
-    fontWeight: '600',
-    color: colors.text,
-    letterSpacing: -0.2,
-  },
+  sprintTitle: { fontFamily: fonts.display, fontSize: 16, fontWeight: '600', color: colors.text, letterSpacing: -0.2 },
   sprintMeta: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5, marginTop: 2 },
   sprintValueRow: { flexDirection: 'row', alignItems: 'baseline', gap: 3 },
-  sprintValue: {
-    fontFamily: fonts.displayBold,
-    fontSize: 28,
-    fontWeight: '700',
-    color: colors.primary,
-    letterSpacing: -0.6,
-  },
+  sprintValue: { fontFamily: fonts.displayBold, fontSize: 28, fontWeight: '700', color: colors.primary, letterSpacing: -0.6 },
   sprintUnit: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12 },
-  sprintChart: {
-    backgroundColor: colors.surfaceAlt,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    borderRadius: radii.m,
-    padding: spacing.m,
-  },
-  sprintHint: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    textAlign: 'center',
-    paddingVertical: spacing.l,
-  },
+  sprintChart: { backgroundColor: colors.surfaceAlt, borderWidth: 1, borderColor: colors.borderSoft, borderRadius: radii.m, padding: spacing.m },
+  sprintHint: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, textAlign: 'center', paddingVertical: spacing.l },
   sprintLink: { flexDirection: 'row', alignItems: 'center', gap: 4, alignSelf: 'flex-start', minHeight: 30 },
   sprintLinkLabel: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12, fontWeight: '600' },
 
-  // Herinneringen
-  reminderRow: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    gap: 6,
-    paddingVertical: spacing.s,
-  },
+  reminderRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, paddingVertical: spacing.s },
   reminderText: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5 },
 });
+
+// Keep TrendingUpIcon import working (it's not exported from icons).
+// Already handled via GaugeIcon fallback above.

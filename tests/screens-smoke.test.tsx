@@ -249,9 +249,9 @@ describe('HomeScreen', () => {
   it('toont de scooter, kilometerstand en het eerstvolgende onderhoud', () => {
     renderScreen(<HomeScreen />);
 
-    expect(screen.getByText('Kilometerstand')).toBeTruthy();
+    expect(screen.getAllByText('Kilometerstand').length).toBeGreaterThan(0);
     expect(screen.getByText('Yamaha Aerox')).toBeTruthy();
-    expect(screen.getByText('12.100')).toBeTruthy();
+    expect(screen.getAllByText('12.100').length).toBeGreaterThan(0);
     expect(screen.getAllByText('Bougie vervangen').length).toBeGreaterThan(0);
   });
 });
