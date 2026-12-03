@@ -1,9 +1,20 @@
 # FIX50 — hosted project configuratie.
 # Alleen wat hier gedeclareerd wordt, wordt gepusht naar het project (supabase config push).
-# Bewust minimaal: we wijzigen uitsluitend het e-mailbevestigingsbeleid.
+# Bewust minimaal: e-mailbevestigingsbeleid en de toegestane redirect-URL's.
+# Geheimen (Google client-secret) staan nooit in dit bestand.
 
 # Gekoppeld Supabase-project (ref, zoals geschreven door `supabase link --project-ref`).
 project_id = "gdjargpxcdgciusycyya"
+
+[auth]
+# Deep links die Supabase na de OAuth-redirect mag terugsturen.
+# fix50://auth-callback = productiebuild, exp://... = Expo Go (dev),
+# exp://** = Expo Go via LAN-IP in plaats van 127.0.0.1.
+additional_redirect_urls = [
+  "fix50://auth-callback",
+  "exp://127.0.0.1:8081/--/auth-callback",
+  "exp://**",
+]
 
 [auth.email]
 enable_signup = true
@@ -12,3 +23,16 @@ enable_signup = true
 enable_confirmations = false
 double_confirm_changes = false
 enable_change_confirmations = false
+
+# Google-login staat aan in het hosted project (client-ID + secret zijn via
+# `supabase config push` gezet en staan bewust NIET in dit bestand).
+# De credentials staan lokaal in .env.google (gitignored) en horen bij de
+# OAuth-client "Fix50" in Google Cloud-project fix50-app.
+# Callback die bij Google geregistreerd moet staan:
+# https://gdjargpxcdgciusycyya.supabase.co/auth/v1/callback
+#
+# [auth.external.google]
+# enabled = true
+# client_id = "<uit .env.google>"
+# secret = "<uit .env.google>"
+# skip_nonce_check = false
