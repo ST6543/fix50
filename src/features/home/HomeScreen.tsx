@@ -1,6 +1,6 @@
 /** Home-dashboard — Dribbble "Automind"-stijl: voertuig-hero, twee gauges, diagnostische tegels, diagnose-knop. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle } from 'react-native-svg';
@@ -8,6 +8,7 @@ import type { AppNav, TabNav } from '@/navigation/types';
 
 import {
   Badge,
+  Button,
   Card,
   Eyebrow,
   IconTile,
@@ -16,10 +17,11 @@ import {
   SkeletonScreen,
 } from '@/components/ui';
 import { SpeedChart } from '@/components/charts';
+import { PhotoCropModal, type CropSource } from '@/features/home/PhotoCropModal';
 import SyncBanner from '@/components/SyncBanner';
 import { FadeInView } from '@/components/motion';
 import { notifyDeterioration } from '@/services/notifications';
-import { ChevronRightIcon, GaugeIcon, MotoIcon, WarningIcon, DropletIcon, ClipboardIcon } from '@/components/icons';
+import { CameraIcon, ChevronRightIcon, GaugeIcon, MotoIcon, WarningIcon, DropletIcon, ClipboardIcon } from '@/components/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useScooters } from '@/hooks/useScooters';
 import { useMaintenanceData, usePerformanceData, useTuningData } from '@/hooks/useAppData';
@@ -102,7 +104,7 @@ export default function HomeScreen() {
   const navigation = useNavigation<Nav>();
   const tabNav = useNavigation<TabNav>();
   const { profile } = useAuth();
-  const { activeScooter, loading: scootersLoading } = useScooters();
+  const { activeScooter, loading: scootersLoading, reload: reloadScooters } = useScooters();
   const {
     items,
     schedules,
@@ -117,6 +119,8 @@ export default function HomeScreen() {
   const { runs } = usePerformanceData();
   const [fuelStats, setFuelStats] = useState<FuelStats | null>(null);
   const [scooterPhotoSrc, setScooterPhotoSrc] = useState<string | null>(null);
+  const [cropSource, setCropSource] = useState<CropSource | null>(null);
+  const [photoBusy, setPhotoBusy] = useState(false);
   const [aiVer, setAiVer] = useState<AiVerwoordingItem[] | null>(null);
 
   useFocusEffect(
@@ -211,6 +215,69 @@ export default function HomeScreen() {
     };
   }, [activeScooter?.image_url]);
 
+  /**
+   * Foto kiezen of maken → eerst bijsnijden in de modal, daarna uploaden.
+   * De picker laden we pas bij gebruik: zo blijven tests en web onaangetast.
+   */
+  async function pickHeroPhoto(source: 'camera' | 'library') {
+    const ImagePicker = await import('expo-image-picker');
+    const permission =
+      source === 'camera'
+        ? await ImagePicker.requestCameraPermissionsAsync()
+        : await ImagePicker.requestMediaLibraryPermissionsAsync();
+    if (!permission.granted) {
+      Alert.alert(
+        'Geen toegang',
+        source === 'camera'
+          ? 'Geef FIX50 toegang tot je camera om een foto te maken.'
+          : 'Geef FIX50 toegang tot je foto’s om er één te kiezen.',
+      );
+      return;
+    }
+    const options: Parameters<typeof ImagePicker.launchImageLibraryAsync>[0] = {
+      mediaTypes: ['images'],
+      quality: 0.9,
+      base64: true,
+      exif: false,
+    };
+    const result =
+      source === 'camera'
+        ? await ImagePicker.launchCameraAsync(options)
+        : await ImagePicker.launchImageLibraryAsync(options);
+    const asset = result.canceled ? null : result.assets[0];
+    if (!asset) return;
+    setCropSource({
+      uri: asset.uri,
+      width: asset.width ?? 1,
+      height: asset.height ?? 1,
+      base64: asset.base64 ?? null,
+      mime: asset.mimeType ?? null,
+    });
+  }
+
+  function openPhotoSheet() {
+    Alert.alert('Scooterfoto', 'Maak een foto of kies er één uit je bibliotheek.', [
+      { text: 'Annuleren', style: 'cancel' },
+      { text: 'Camera', onPress: () => void pickHeroPhoto('camera') },
+      { text: 'Kies foto', onPress: () => void pickHeroPhoto('library') },
+    ]);
+  }
+
+  /** Bijgesneden foto uploaden: hij geldt meteen voor hero, profiel en dossiers. */
+  async function saveHeroPhoto(payload: { base64: string; mime: string }) {
+    if (!activeScooter) return;
+    setPhotoBusy(true);
+    try {
+      await scootersService.uploadScooterPhoto(activeScooter.id, payload);
+      await reloadScooters();
+      setCropSource(null);
+    } catch (err) {
+      Alert.alert('Uploaden mislukt', err instanceof Error ? err.message : 'Onbekende fout.');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
   if (scootersLoading || dataLoading) return <SkeletonScreen />;
 
   const now = new Date();
@@ -278,10 +345,33 @@ export default function HomeScreen() {
               {/* Voertuig-hero: scooter centraal, foto vult de hele kaart-breedte */}
               <View style={styles.vehicleHero}>
                 {scooterPhotoSrc ? (
-                  <Image source={{ uri: scooterPhotoSrc }} style={styles.vehiclePhotoLarge} resizeMode="contain" />
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel="Scooterfoto wijzigen"
+                    onPress={openPhotoSheet}
+                    style={styles.vehiclePhotoPressable}
+                  >
+                    <Image source={{ uri: scooterPhotoSrc }} style={styles.vehiclePhotoLarge} resizeMode="cover" />
+                    <View style={styles.photoEditPill}>
+                      <CameraIcon size={13} color={colors.text} />
+                      <Text style={styles.photoEditLabel}>{photoBusy ? 'Bezig…' : 'Foto wijzigen'}</Text>
+                    </View>
+                  </Pressable>
                 ) : (
-                  <View style={styles.vehiclePhotoLargeFallback}>
-                    <MotoIcon size={72} color={colors.textMuted} />
+                  <View style={styles.photoEmpty}>
+                    <MotoIcon size={40} color={colors.textMuted} />
+                    <Text style={styles.photoEmptyTitle}>Zet je scooter in beeld</Text>
+                    <Text style={styles.photoEmptyBody}>
+                      Eén foto maakt dit dashboard van jou — je kunt hem verschuiven en bijsnijden voordat hij wordt
+                      opgeslagen.
+                    </Text>
+                    <Button
+                      label="Voeg een foto toe"
+                      onPress={openPhotoSheet}
+                      loading={photoBusy}
+                      icon={<CameraIcon size={16} color={colors.onPrimary} />}
+                      style={styles.photoEmptyBtn}
+                    />
                   </View>
                 )}
                 <View style={styles.vehicleInfoBlock}>
@@ -551,6 +641,14 @@ export default function HomeScreen() {
           </FadeInView>
         ) : null}
       </ScrollView>
+
+      <PhotoCropModal
+        visible={!!cropSource}
+        source={cropSource}
+        busy={photoBusy}
+        onCancel={() => setCropSource(null)}
+        onDone={(payload) => void saveHeroPhoto(payload)}
+      />
     </SafeAreaView>
   );
 }
@@ -586,13 +684,49 @@ const styles = StyleSheet.create({
     height: 240,
     backgroundColor: colors.surfaceAlt,
   },
-  vehiclePhotoLargeFallback: {
+  /** Tik op de foto om een andere te kiezen of hem opnieuw bij te snijden. */
+  vehiclePhotoPressable: { width: '100%', height: 240 },
+  photoEditPill: {
+    position: 'absolute',
+    right: spacing.m,
+    bottom: spacing.m,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 6,
+    paddingHorizontal: spacing.m,
+    paddingVertical: 7,
+    borderRadius: radii.pill,
+    backgroundColor: 'rgba(12,13,15,0.74)',
+    borderWidth: 1,
+    borderColor: colors.hairline,
+  },
+  photoEditLabel: { color: colors.text, fontFamily: fonts.bodyMedium, fontSize: 12 },
+  /** Lege hero: foto-first, met één duidelijke actie. */
+  photoEmpty: {
     width: '100%',
     height: 240,
     backgroundColor: colors.surfaceAlt,
     alignItems: 'center',
     justifyContent: 'center',
+    gap: spacing.s,
+    paddingHorizontal: spacing.xl,
   },
+  photoEmptyTitle: {
+    fontFamily: fonts.display,
+    fontSize: 16,
+    fontWeight: '600',
+    color: colors.text,
+    marginTop: spacing.xs,
+  },
+  photoEmptyBody: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12.5,
+    textAlign: 'center',
+    lineHeight: 18,
+    maxWidth: 300,
+  },
+  photoEmptyBtn: { marginTop: spacing.m, paddingHorizontal: spacing.xl },
   vehicleInfoBlock: { alignItems: 'center', gap: 4, paddingHorizontal: layout.cardPadding },
   vehicleNameLarge: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, letterSpacing: -0.3 },
   vehicleSubLarge: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5 },
