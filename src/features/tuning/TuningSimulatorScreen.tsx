@@ -180,6 +180,12 @@ export default function TuningSimulatorScreen() {
       points: s.model.data.filter((d) => d.rpm !== null).map((d) => ({ x: d.speed, y: d.rpm as number })),
     }));
 
+  // De x-as liep altijd tot 110 km/u, ook als deze scooter veel langzamer is. Dan
+  // bleef een kwart van de grafiek leeg — op een smal scherm telt elke pixel. Laat
+  // de as daarom aansluiten op de snelste voorspelling (marge 5%, afgerond op 10).
+  const maxPredictedSpeed = Math.max(0, ...series.flatMap((s) => s.points.map((p) => p.x)));
+  const chartXMax = Math.max(50, Math.ceil((maxPredictedSpeed * 1.05) / 10) * 10);
+
   const bandPoints = active.model.data
     .filter((d) => d.rpm !== null)
     .map((d) => ({
@@ -206,7 +212,12 @@ export default function TuningSimulatorScreen() {
         </Card>
 
         <Card style={styles.chartCard}>
-          <MultiLineChart series={series} band={{ points: bandPoints, color: active.color }} height={190} />
+          <MultiLineChart
+            series={series}
+            band={{ points: bandPoints, color: active.color }}
+            height={190}
+            xMax={chartXMax}
+          />
         </Card>
 
         <Card>
