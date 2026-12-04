@@ -1,5 +1,5 @@
 /** Performance tab — Stitch GPS-meter: veiligheidsstrip, telemetry-bento, curve, logboek. */
-import React, { useCallback } from 'react';
+import React, { useCallback, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
@@ -13,11 +13,13 @@ import {
   IconTile,
   PageHeadline,
   SectionTitle,
+  SegmentSwitch,
   SkeletonScreen,
+  type SegmentItem,
 } from '@/components/ui';
 import { SpeedChart } from '@/components/charts';
 import { FadeInView } from '@/components/motion';
-import { AlertCircleIcon, FlagIcon, GaugeIcon, ShieldIcon, TimerIcon, TrendingUpIcon } from '@/components/icons';
+import { AlertCircleIcon, FlagIcon, ShieldIcon, TimerIcon } from '@/components/icons';
 import * as perfService from '@/services/performance';
 import { useScooters } from '@/hooks/useScooters';
 import { usePerformanceData } from '@/hooks/useAppData';
@@ -32,10 +34,25 @@ import { colors, fonts, radii, spacing, typography } from '@/theme';
 
 type Nav = AppNav;
 
+/** De drie metrieken achter de segmented control. */
+type Metric = 't0_50_s' | 't0_80_s' | 'max_speed_kmh';
+
+const METRIC_SEGMENTS: SegmentItem<Metric>[] = [
+  { key: 't0_50_s', label: '0–50' },
+  { key: 't0_80_s', label: '0–80' },
+  { key: 'max_speed_kmh', label: 'Top' },
+];
+
+/** Getal met één decimaal en een Nederlandse komma. */
+function metricNumber(value: number): string {
+  return value.toFixed(1).replace('.', ',');
+}
+
 export default function PerformanceScreen({ embedded = false }: { embedded?: boolean }) {
   const navigation = useNavigation<Nav>();
   const { activeScooter } = useScooters();
   const { runs, loading, refresh } = usePerformanceData();
+  const [metric, setMetric] = useState<Metric>('t0_50_s');
 
   useFocusEffect(
     useCallback(() => {
@@ -44,10 +61,31 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
   );
 
   const best50 = perfService.bestRun(runs, 't0_50_s');
-  const best80 = perfService.bestRun(runs, 't0_80_s');
-  const bestTop = perfService.bestRun(runs, 'max_speed_kmh');
 
   if (loading) return <SkeletonScreen />;
+
+  // Waarden van de gekozen metriek, nieuwste meting eerst (zo komt `runs` binnen).
+  const metricRuns = runs
+    .map((run) => ({ run, value: run[metric] }))
+    .filter((row): row is { run: (typeof runs)[number]; value: number } => row.value !== null && row.value !== undefined);
+  const lowerIsBetter = metric !== 'max_speed_kmh';
+  const record = metricRuns.reduce<{ run: (typeof runs)[number]; value: number } | null>((best, row) => {
+    if (!best) return row;
+    const better = lowerIsBetter ? row.value < best.value : row.value > best.value;
+    return better ? row : best;
+  }, null);
+  // Delta-chip: laatste meting tegenover de meting daarvoor.
+  const delta = metricRuns.length >= 2 ? metricRuns[0]!.value - metricRuns[1]!.value : null;
+  const deltaIsGood = delta === null || delta === 0 ? null : lowerIsBetter ? delta < 0 : delta > 0;
+  const valueText = record ? metricNumber(record.value) : '—';
+  const unitText = metric === 'max_speed_kmh' ? 'km/u' : 's';
+  const deltaText =
+    delta === null
+      ? null
+      : `${delta > 0 ? '+' : '−'}${metricNumber(Math.abs(delta))} ${unitText}`;
+  const captionText = record
+    ? `record · ${timeAgo(record.run.created_at)}${deltaText ? ' · t.o.v. vorige meting' : ''}`
+    : 'Nog geen meting voor deze waarde';
 
   return (
     <SafeAreaView style={styles.safe} edges={embedded ? [] : ['top']}>
@@ -72,41 +110,46 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
           </Card>
         </FadeInView>
 
-        {/* Telemetry-bento: beste resultaten */}
+        {/* Metriek-kaart: segmented control met delta-chip in plaats van stat-tegels */}
         {runs.length > 0 ? (
           <FadeInView index={1}>
-            <View style={styles.bento}>
-              <View style={styles.bentoCell}>
-                <View style={styles.bentoHead}>
-                  <Text style={typography.eyebrow}>0–50 km/u</Text>
-                  <TimerIcon size={13} color={colors.textMuted} />
-                </View>
-                <Text style={styles.bentoValue}>{best50 ? formatSeconds(best50.t0_50_s, 1) : '--.-'}</Text>
-                <Text style={styles.bentoSub} numberOfLines={1}>
-                  record
+            <Card style={styles.metricCard}>
+              <SegmentSwitch segments={METRIC_SEGMENTS} value={metric} onChange={setMetric} />
+              <View style={styles.metricValueRow}>
+                <Text style={styles.metricValue} numberOfLines={1} adjustsFontSizeToFit>
+                  {valueText}
                 </Text>
+                <Text style={styles.metricUnit}>{unitText}</Text>
+                {deltaText ? (
+                  <View
+                    style={[
+                      styles.deltaChip,
+                      deltaIsGood === null
+                        ? styles.deltaChipNeutral
+                        : deltaIsGood
+                          ? styles.deltaChipSuccess
+                          : styles.deltaChipWarning,
+                    ]}
+                  >
+                    <Text
+                      style={[
+                        styles.deltaLabel,
+                        deltaIsGood === null
+                          ? styles.deltaNeutral
+                          : deltaIsGood
+                            ? styles.deltaSuccess
+                            : styles.deltaWarning,
+                      ]}
+                    >
+                      {deltaText}
+                    </Text>
+                  </View>
+                ) : null}
               </View>
-              <View style={styles.bentoCell}>
-                <View style={styles.bentoHead}>
-                  <Text style={typography.eyebrow}>0–80 km/u</Text>
-                  <TrendingUpIcon size={13} color={colors.textMuted} />
-                </View>
-                <Text style={[styles.bentoValue, !best80 && styles.bentoMuted]}>{best80 ? formatSeconds(best80.t0_80_s, 1) : '--.-'}</Text>
-                <Text style={styles.bentoSub} numberOfLines={1}>
-                  {best80 ? 'record' : 'nog geen'}
-                </Text>
-              </View>
-              <View style={styles.bentoCell}>
-                <View style={styles.bentoHead}>
-                  <Text style={typography.eyebrow}>Top</Text>
-                  <GaugeIcon size={13} color={colors.textMuted} />
-                </View>
-                <Text style={styles.bentoValue}>{bestTop ? formatSpeed(bestTop.max_speed_kmh).replace(' km/u', '') : '—'}</Text>
-                <Text style={styles.bentoSub} numberOfLines={1}>
-                  km/u piek
-                </Text>
-              </View>
-            </View>
+              <Text style={styles.metricCaption} numberOfLines={1}>
+                {captionText}
+              </Text>
+            </Card>
           </FadeInView>
         ) : null}
 
@@ -207,19 +250,40 @@ const styles = StyleSheet.create({
   safety: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.m },
   safetyText: { flex: 1, color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, lineHeight: 17 },
   safetyStrong: { color: colors.text, fontFamily: fonts.bodySemiBold, fontWeight: '600' },
-  bento: { flexDirection: 'row', gap: spacing.s },
-  bentoCell: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.borderSoft,
-    borderRadius: radii.l,
-    padding: spacing.m,
+  metricCard: { gap: spacing.m },
+  metricValueRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.s },
+  metricValue: {
+    fontFamily: fonts.displayBold,
+    fontSize: 44,
+    lineHeight: 48,
+    fontWeight: '700',
+    color: colors.text,
+    letterSpacing: -1.2,
   },
-  bentoHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  bentoValue: { fontFamily: fonts.displayBold, fontSize: 22, fontWeight: '700', color: colors.text, marginTop: 4, letterSpacing: -0.3 },
-  bentoMuted: { color: colors.textMuted },
-  bentoSub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5, marginTop: 2 },
+  metricUnit: {
+    color: colors.textMuted,
+    fontFamily: fonts.display,
+    fontSize: 15,
+    fontWeight: '600',
+    marginBottom: 8,
+  },
+  /** Delta-chip: groen = verbeterd, geel = verslechterd, neutraal = gelijk. */
+  deltaChip: {
+    marginLeft: 'auto',
+    marginBottom: 8,
+    paddingHorizontal: spacing.m,
+    paddingVertical: 5,
+    borderRadius: radii.pill,
+    borderWidth: 1,
+  },
+  deltaChipSuccess: { backgroundColor: colors.successSubtle, borderColor: colors.successBorder },
+  deltaChipWarning: { backgroundColor: 'rgba(250,204,21,0.12)', borderColor: 'rgba(250,204,21,0.32)' },
+  deltaChipNeutral: { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSoft },
+  deltaLabel: { fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600' },
+  deltaSuccess: { color: colors.success },
+  deltaWarning: { color: colors.warning },
+  deltaNeutral: { color: colors.textMuted },
+  metricCaption: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5 },
   curve: { gap: spacing.s },
   curveHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   curveTag: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600', letterSpacing: 0.4 },
