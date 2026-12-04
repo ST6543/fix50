@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="nl">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>FIX50 — scooter-onderhoud in één app</title>
+<meta name="description" content="FIX50 is de app voor onderhoud, diagnose en afstelling van je scooter." />
+<style>
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  :root {
+    --bg: #0B0D10;
+    --surface: #13161B;
+    --line: #262B33;
+    --text: #EDEFF2;
+    --muted: #9AA1AC;
+    --orange: #F97316;
+  }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+    line-height: 1.65;
+    font-size: 16px;
+    min-height: 100vh;
+  }
+  .caliper { height: 4px; background: var(--orange); position: fixed; top: 0; left: 0; right: 0; z-index: 10; }
+  .wrap { max-width: 720px; margin: 0 auto; padding: 96px 24px; }
+  .brand { font-weight: 800; font-size: 26px; letter-spacing: -0.6px; margin-bottom: 32px; }
+  .brand span { color: var(--orange); }
+  h1 { font-size: 34px; line-height: 1.2; letter-spacing: -0.8px; margin-bottom: 16px; }
+  p { color: var(--muted); margin-bottom: 16px; max-width: 52ch; }
+  a { color: var(--orange); text-decoration: none; }
+  a:hover { text-decoration: underline; }
+  .card {
+    margin-top: 40px;
+    padding: 20px 22px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+  }
+  .card p { margin: 0; color: var(--text); }
+  footer { margin-top: 48px; color: var(--muted); font-size: 14px; }
+</style>
+</head>
+<body>
+  <div class="caliper"></div>
+  <div class="wrap">
+    <div class="brand">FIX<span>50</span></div>
+    <h1>Onderhoud, diagnose en afstelling voor je scooter.</h1>
+    <p>FIX50 houdt je onderhoud bij, helpt bij het stellen van een diagnose op basis van je klachten en ondersteunt bij het afstellen van je scooter.</p>
+    <div class="card">
+      <p>Privacyverklaring: <a href="./privacy.html">lees hoe FIX50 met je gegevens omgaat</a>.</p>
+    </div>
+    <footer>FIX50 — de scooter-onderhoudsapp.</footer>
+  </div>
+</body>
+</html>
