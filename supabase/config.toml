@@ -15,6 +15,10 @@ additional_redirect_urls = [
   "exp://127.0.0.1:8081/--/auth-callback",
   "exp://**",
 ]
+# Site-URL van het hosted project. De app logt in via deep links (fix50://), dus
+# deze waarde raakt alleen web-redirects; expliciet vastgelegd zodat een nieuwe
+# omgeving niet stilletjes 127.0.0.1:3000 als default krijgt.
+site_url = "http://localhost:3000"
 
 [auth.email]
 enable_signup = true
@@ -23,6 +27,12 @@ enable_signup = true
 enable_confirmations = false
 double_confirm_changes = false
 enable_change_confirmations = false
+# Bewust gelijk aan het hosted project (daar stonden deze twee al afwijkend van
+# de CLI-default): OTP-codes zijn 8 cijfers en een nieuwe mail mag maximaal één
+# keer per minuut. Zonder deze regels zet een volgende `config push` of een
+# nieuwe omgeving ze terug naar 6 cijfers en 1 seconde.
+otp_length = 8
+max_frequency = "1m0s"
 
 # Google-login staat aan in het hosted project (client-ID + secret zijn via
 # `supabase config push` gezet en staan bewust NIET in dit bestand).
@@ -36,3 +46,14 @@ enable_change_confirmations = false
 # client_id = "<uit .env.google>"
 # secret = "<uit .env.google>"
 # skip_nonce_check = false
+#
+# Niet vastgelegd (bewust): `auth.sms.twilio.enabled` staat in het hosted project
+# aan, maar FIX50 gebruikt geen SMS-login en de Twilio-gegevens staan niet in dit
+# bestand. Zet je die ooit aan, declareer dan ook de bijbehorende credentials via
+# `supabase secrets`/het dashboard in plaats van hier.
+
+[auth.mfa.totp]
+# TOTP-MFA staat in het hosted project aan; expliciet vastleggen voorkomt dat een
+# nieuwe omgeving zonder tweede factor start.
+enroll_enabled = true
+verify_enabled = true
