@@ -153,8 +153,14 @@ Fix50 denkt met je mee — van eerste krasje tot laatste beurt.
 | Wordt data verkocht? | Nee |
 | Wordt data gedeeld met derden? | Nee (enkel de AI-provider verwerkt chatberichten opdrachtmatig, zonder training) |
 
-**Privacybeleid-URL** (verplicht): zet de privacy policy hieronder live op
-`https://fix50.works/privacy` (of elk stabiel domein) en vul die URL in de listing in.
+**Privacybeleid-URL** (verplicht): `https://st6543.github.io/fix50/privacy/` —
+live op GitHub Pages (bron: `marketing/privacy.html`, gepubliceerd vanaf de
+`gh-pages`-branch). Vul precies deze URL in de Play Console in.
+
+Bijbehorende pagina's, ook live:
+
+- Startpagina: `https://st6543.github.io/fix50/`
+- Voorwaarden: `https://st6543.github.io/fix50/terms/`
 
 ---
 
@@ -184,7 +190,8 @@ waarom, en wat je zelf kunt doen.
 - Bekijk en verwijder metingen, scooters, facturen en chats in de app.
 - Verwijder je complete account via Privacy & gegevens → Account verwijderen.
   Alles (serverdata, foto's, gesprekken) wordt permanent gewist.
-- Vragen? Mail privacy@fix50.works.
+- Vragen? Mail privacy@<jouw-domein> — vul hier vóór publicatie een werkend
+  adres in (het oude privacy@fix50.works is niet bereikbaar).
 
 4. KINDEREN
 Fix50 is niet gericht op kinderen onder de 13 en verzamelt bewust geen
@@ -195,7 +202,17 @@ Grote wijzigingen kondigen we in de app aan. Verder gebruik betekent
 akkoord met de nieuwste versie.
 ```
 
-**Publiceren:** als statische pagina op `https://fix50.works/privacy` (zelfde donkere stijl als de walkthrough). Als je liever hebt dat ik die pagina nu genereer, zeg het — dan lever ik `marketing/privacy.html` op.
+**Status:** live op `https://st6543.github.io/fix50/privacy/` (statische pagina
+uit `marketing/privacy.html`, gepubliceerd vanaf de `gh-pages`-branch). Die
+pagina is de bron van waarheid; de tekst hierboven is dezelfde strekking maar
+kan afwijken. Werk bij twijfel `marketing/privacy.html` bij en push naar
+`gh-pages`.
+
+> **Let op — `fix50.works` bestaat niet (NXDOMAIN).** Verwijzingen naar dat
+domein zijn dus dood: `privacy@fix50.works` (mailadres) en de link
+`https://fix50.works` onderaan de live privacypagina. Vervang die door een
+werkend adres/domein vóór de indiening; de privacytekst hierboven gebruikt
+daarom een placeholder.
 
 ---
 
@@ -237,7 +254,7 @@ cd "$(pwd)"
 - **Geen advertenties-verklaring**: de app bevat geen SDK-advertenties; niets aan te geven.
 - **Permissions**: alleen locatie; camera/foto gaat via de OS-picker (expo-image-picker) — dat is een runtime prompt, geen manifest-permission.
 - **Backend**: Supabase Edge Functions; AI-keys zitten in Supabase-secrets, nooit in de app-binary.
-- **Account verwijderen**: Play vereist een in-app-weg én (optioneel) een web-weg. De in-app-weg bestaat (Privacy & gegevens). Noem ook het mailadres privacy@fix50.works in de listing als reserveweg.
+- **Account verwijderen**: Play vereist een in-app-weg én (optioneel) een web-weg. De in-app-weg bestaat (Privacy & gegevens). Noem in de listing een **werkend** contactadres als reserveweg — `privacy@fix50.works` werkt niet zolang het domein `fix50.works` niet bestaat.
 
 ---
 
