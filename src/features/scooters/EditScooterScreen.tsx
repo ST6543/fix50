@@ -1,6 +1,6 @@
 /** Scooter toevoegen/bewerken — incl. foto, setup-velden. */
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -61,6 +61,7 @@ export default function EditScooterScreen() {
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [photoSrc, setPhotoSrc] = useState<string | null>(null);
+  const [photoMessage, setPhotoMessage] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
 
   /** De bucket is privé: per foto-pad een tijdelijke signed URL tekenen. */
   useEffect(() => {
@@ -85,12 +86,25 @@ export default function EditScooterScreen() {
     };
   }, [editing?.image_url]);
 
+  /**
+   * Melding na het wijzigen van de foto. Alert.alert() doet niets in de browser
+   * (react-native-web), dus daar zetten we de tekst onder de foto.
+   */
+  function notifyPhoto(title: string, body: string | undefined, tone: 'ok' | 'error' = 'ok') {
+    if (Platform.OS === 'web') {
+      setPhotoMessage({ text: body ? `${title}: ${body}` : title, tone });
+      return;
+    }
+    Alert.alert(title, body);
+  }
+
   /** Foto kiezen/maken en direct uploaden → scooter + profiel + PDF-dossiers. */
   async function pickPhoto(source: 'camera' | 'library') {
     if (!editing) {
-      Alert.alert('Eerst opslaan', 'Sla de scooter eerst op, daarna kun je een foto toevoegen.');
+      notifyPhoto('Eerst opslaan', 'Sla de scooter eerst op, daarna kun je een foto toevoegen.');
       return;
     }
+    setPhotoMessage(null);
     const opts: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
       allowsEditing: true,
@@ -108,9 +122,23 @@ export default function EditScooterScreen() {
         mime: asset.mimeType ?? 'image/jpeg',
       });
       await reload();
-      Alert.alert('Foto opgeslagen', 'Hij staat nu op je profiel én in je onderhoudsboekje en tuningrapport.');
+      notifyPhoto('Foto opgeslagen', 'Hij staat nu op je profiel én in je onderhoudsboekje en tuningrapport.');
     } catch (err) {
-      Alert.alert('Uploaden mislukt', err instanceof Error ? err.message : 'Onbekende fout.');
+      notifyPhoto('Uploaden mislukt', err instanceof Error ? err.message : 'Onbekende fout.', 'error');
+    } finally {
+      setPhotoBusy(false);
+    }
+  }
+
+  async function clearPhoto() {
+    if (!editing) return;
+    setPhotoBusy(true);
+    try {
+      await scootersService.clearScooterPhoto(editing.id);
+      await reload();
+      notifyPhoto('Foto verwijderd', 'Hij is van je profiel en uit je dossiers gehaald.');
+    } catch (err) {
+      notifyPhoto('Verwijderen mislukt', err instanceof Error ? err.message : 'Onbekende fout.', 'error');
     } finally {
       setPhotoBusy(false);
     }
@@ -118,21 +146,15 @@ export default function EditScooterScreen() {
 
   function removePhoto() {
     if (!editing?.image_url) return;
+    // In de browser doet Alert.alert() niets: vraag het daar met de gewone bevestiging.
+    if (Platform.OS === 'web') {
+      if (!window.confirm('De foto verdwijnt van je profiel en uit je dossiers. Verwijderen?')) return;
+      void clearPhoto();
+      return;
+    }
     Alert.alert('Foto verwijderen?', 'De foto verdwijnt van je profiel en uit je dossiers.', [
       { text: 'Annuleren', style: 'cancel' },
-      {
-        text: 'Verwijderen',
-        style: 'destructive',
-        onPress: () => {
-          if (!editing) return;
-          setPhotoBusy(true);
-          scootersService
-            .clearScooterPhoto(editing.id)
-            .then(reload)
-            .catch((err: unknown) => Alert.alert('Verwijderen mislukt', err instanceof Error ? err.message : 'Onbekende fout.'))
-            .finally(() => setPhotoBusy(false));
-        },
-      },
+      { text: 'Verwijderen', style: 'destructive', onPress: () => void clearPhoto() },
     ]);
   }
 
@@ -286,6 +308,11 @@ export default function EditScooterScreen() {
               <Text style={styles.photoHint}>
                 Wordt je profielfoto en staat op je onderhoudsboekje & tuningrapport.
               </Text>
+              {photoMessage ? (
+                <Text style={[styles.photoMessage, photoMessage.tone === 'error' && styles.photoMessageError]}>
+                  {photoMessage.text}
+                </Text>
+              ) : null}
             </View>
           </View>
         </Card>
@@ -407,6 +434,8 @@ const styles = StyleSheet.create({
   photoPlaceholder: { borderWidth: 1, borderColor: colors.border, alignItems: 'center', justifyContent: 'center' },
   photoActions: { flex: 1 },
   photoHint: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5, lineHeight: 15, marginTop: spacing.s },
+  photoMessage: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5, lineHeight: 15, marginTop: spacing.s },
+  photoMessageError: { color: colors.danger },
   fieldLabel: { color: colors.textMuted, fontSize: 13, marginTop: spacing.m, marginBottom: spacing.xs },
   fieldHint: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, marginTop: spacing.xs, marginBottom: spacing.m },
 });

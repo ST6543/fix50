@@ -1,6 +1,6 @@
 /** Profiel — account (met profielfoto), snelkoppelingen, uitloggen. */
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -32,6 +32,7 @@ export default function ProfileScreen() {
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
+  const [photoMessage, setPhotoMessage] = useState<{ text: string; tone: 'ok' | 'error' } | null>(null);
 
   /** De bucket is privé: per profielfoto-pad een tijdelijke signed URL tekenen. */
   useEffect(() => {
@@ -56,8 +57,21 @@ export default function ProfileScreen() {
     };
   }, [profile?.avatar_url]);
 
+  /**
+   * Melding na het wijzigen van de foto. Alert.alert() doet niets in de browser
+   * (react-native-web), dus daar zetten we de tekst onder de foto.
+   */
+  function notifyPhoto(title: string, body: string | undefined, tone: 'ok' | 'error' = 'ok') {
+    if (Platform.OS === 'web') {
+      setPhotoMessage({ text: body ? `${title}: ${body}` : title, tone });
+      return;
+    }
+    Alert.alert(title, body);
+  }
+
   /** Profielfoto wijzigen: gekoppelde scooterfoto (ook op de PDF's) of los. */
   async function changeAvatar(source: 'camera' | 'library') {
+    setPhotoMessage(null);
     const opts: ImagePicker.ImagePickerOptions = {
       mediaTypes: ['images'],
       allowsEditing: true,
@@ -78,15 +92,24 @@ export default function ProfileScreen() {
         await scootersService.uploadProfilePhoto(payload);
       }
       await refreshProfile();
-      Alert.alert('Profielfoto gewijzigd', activeScooter ? 'De foto staat ook op je onderhoudsboekje en tuningrapport.' : undefined);
+      notifyPhoto(
+        'Profielfoto gewijzigd',
+        activeScooter ? 'De foto staat ook op je onderhoudsboekje en tuningrapport.' : undefined,
+      );
     } catch (err) {
-      Alert.alert('Uploaden mislukt', err instanceof Error ? err.message : 'Onbekende fout.');
+      notifyPhoto('Uploaden mislukt', err instanceof Error ? err.message : 'Onbekende fout.', 'error');
     } finally {
       setPhotoBusy(false);
     }
   }
 
   function pickAvatarSource() {
+    // In de browser doet Alert.alert() niets (react-native-web): kies daar meteen
+    // de fotobibliotheek. Op de desktop is er toch geen camera.
+    if (Platform.OS === 'web') {
+      void changeAvatar('library');
+      return;
+    }
     Alert.alert('Profielfoto', 'Maak een foto of kies één uit je bibliotheek.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Camera', onPress: () => void changeAvatar('camera') },
@@ -161,6 +184,11 @@ export default function ProfileScreen() {
               </View>
             </View>
           </View>
+          {photoMessage ? (
+            <Text style={[styles.photoMessage, photoMessage.tone === 'error' && styles.photoMessageError]}>
+              {photoMessage.text}
+            </Text>
+          ) : null}
         </Card>
 
         <SectionTitle>Instellingen</SectionTitle>
@@ -239,6 +267,14 @@ const styles = StyleSheet.create({
     letterSpacing: -0.4,
   },
   email: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13, marginTop: 3 },
+  photoMessage: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12.5,
+    lineHeight: 17,
+    marginTop: spacing.m,
+  },
+  photoMessageError: { color: colors.danger },
   profileMeta: {
     flexDirection: 'row',
     flexWrap: 'wrap',
