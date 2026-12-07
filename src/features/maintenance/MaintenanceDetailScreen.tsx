@@ -1,6 +1,6 @@
 /** Onderhoudstaak-detail: interval aanpassen, uitschakelen, laatst gedaan. */
 import React, { useCallback, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useRoute, useFocusEffect } from '@react-navigation/native';
 
@@ -11,6 +11,7 @@ import { listRecords, registerMaintenance, updateSchedule } from '@/services/mai
 import { formatDate, formatKmShort, intervalLabel } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import type { MaintenanceItem, MaintenanceRecord, MaintenanceSchedule } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 type RouteParams = { MaintenanceDetail: { scheduleId: string } };
 
@@ -76,7 +77,7 @@ export default function MaintenanceDetailScreen() {
       interval_months: months > 0 ? months : null,
     }).catch(() => undefined);
     await refreshData({ force: true });
-    Alert.alert('Opgeslagen', 'Interval bijgewerkt.');
+    showAlert('Opgeslagen', 'Interval bijgewerkt.');
     void load();
   }
 
@@ -90,7 +91,7 @@ export default function MaintenanceDetailScreen() {
     }).catch(() => undefined);
     await reloadScooters();
     await refreshData({ force: true });
-    Alert.alert('Geregistreerd', 'Onderhoud is opgeslagen.');
+    showAlert('Geregistreerd', 'Onderhoud is opgeslagen.');
     void load();
   }
 

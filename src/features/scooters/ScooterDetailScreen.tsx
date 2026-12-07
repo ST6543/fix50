@@ -1,6 +1,6 @@
 /** Scooterdetail — km bijwerken, setup, verwijderen. */
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -14,6 +14,7 @@ import { isBelowLastService, kmBehindMessage, lastServiceKmFromRecords } from '@
 import { kmUpdateSchema } from '@/lib/validation';
 import { formatDate, formatKm } from '@/lib/format';
 import { colors, spacing } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 type RouteParams = { ScooterDetail: { scooterId: string } };
 type Nav = AppNav;
@@ -38,7 +39,7 @@ export default function ScooterDetailScreen() {
   async function saveKm(value: number) {
     try {
       await updateKm(value);
-      Alert.alert('Opgeslagen', 'Kilometerstand bijgewerkt. Onderhoudsintervallen zijn gecontroleerd.');
+      showAlert('Opgeslagen', 'Kilometerstand bijgewerkt. Onderhoudsintervallen zijn gecontroleerd.');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Opslaan mislukt.');
     }
@@ -56,7 +57,7 @@ export default function ScooterDetailScreen() {
       .then(lastServiceKmFromRecords)
       .catch(() => null);
     if (isBelowLastService(parsed.data, lastKm)) {
-      Alert.alert('Lager dan je vorige beurt', kmBehindMessage(parsed.data, lastKm!), [
+      showAlert('Lager dan je vorige beurt', kmBehindMessage(parsed.data, lastKm!), [
         { text: 'Aanpassen', style: 'cancel' },
         { text: 'Toch opslaan', onPress: () => void saveKm(parsed.data) },
       ]);
@@ -66,7 +67,7 @@ export default function ScooterDetailScreen() {
   }
 
   async function handleDelete() {
-    Alert.alert('Scooter verwijderen?', `Alles van "${scooter!.name}" wordt verwijderd (onderhoud, tuning, metingen).`, [
+    showAlert('Scooter verwijderen?', `Alles van "${scooter!.name}" wordt verwijderd (onderhoud, tuning, metingen).`, [
       { text: 'Annuleren', style: 'cancel' },
       {
         text: 'Verwijderen',

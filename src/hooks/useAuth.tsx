@@ -1,11 +1,12 @@
 /** Auth-context: houdt sessie + profiel bij en stelt auth-acties beschikbaar. */
 import React, { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
-import { Alert, Linking } from 'react-native';
+import { Linking } from 'react-native';
 
 import { supabase } from '@/lib/supabase';
 import * as authService from '@/services/auth';
 import type { Profile } from '@/types';
 import type { Session } from '@supabase/supabase-js';
+import { showAlert } from '@/lib/alert';
 
 interface AuthContextValue {
   session: Session | null;
@@ -59,7 +60,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         await authService.completeGoogleSignIn(url);
       } catch (err) {
         if (!active) return;
-        Alert.alert(
+        showAlert(
           'Inloggen met Google mislukt',
           err instanceof Error ? err.message : 'Probeer het opnieuw.',
         );

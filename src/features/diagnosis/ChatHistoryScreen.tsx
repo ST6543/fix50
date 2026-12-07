@@ -1,6 +1,6 @@
 /** Gespreksgeschiedenis — overzicht, bekijken en verwijderen. */
 import React, { useCallback, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -13,6 +13,7 @@ import * as chatService from '@/services/chat';
 import { activityLast7Days, formatDateTime } from '@/lib/format';
 import { colors, spacing } from '@/theme';
 import type { ChatSession } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
 
@@ -39,7 +40,7 @@ export default function ChatHistoryScreen() {
   );
 
   function confirmDelete(id: string) {
-    Alert.alert('Gesprek verwijderen?', 'Dit kan niet ongedaan worden.', [
+    showAlert('Gesprek verwijderen?', 'Dit kan niet ongedaan worden.', [
       { text: 'Annuleren', style: 'cancel' },
       {
         text: 'Verwijderen',

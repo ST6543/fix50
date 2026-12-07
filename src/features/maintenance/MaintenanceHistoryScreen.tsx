@@ -1,15 +1,6 @@
 /** Onderhoudsgeschiedenis — alles wat is geregistreerd, met totaalkosten en delen. */
 import React, { useCallback, useMemo, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  Modal,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-} from 'react-native';
+import { FlatList, Modal, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect } from '@react-navigation/native';
 
@@ -50,6 +41,7 @@ import { formatDate, formatDateTime, formatKm } from '@/lib/format';
 import { logAppError } from '@/lib/error-log';
 import { colors, fonts, radii, spacing, typography } from '@/theme';
 import type { MaintenanceRecord } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 /** Formateer centen als €12,50. */
 function euros(cents: number): string {
@@ -151,7 +143,7 @@ export default function MaintenanceHistoryScreen() {
     try {
       await shareMaintenanceLog(records, activeScooter.name, nameOf);
     } catch {
-      Alert.alert('Delen mislukt', 'Kon het logboek niet delen. Probeer het opnieuw.');
+      showAlert('Delen mislukt', 'Kon het logboek niet delen. Probeer het opnieuw.');
     } finally {
       setSharing(false);
     }
@@ -175,17 +167,17 @@ export default function MaintenanceHistoryScreen() {
       const fromIso = parseDateInput(fromText);
       const toIso = parseDateInput(toText);
       if (!fromIso || !toIso) {
-        Alert.alert('Datum klopt niet', 'Gebruik DD-MM-JJJJ, bijvoorbeeld 01-11-2026.');
+        showAlert('Datum klopt niet', 'Gebruik DD-MM-JJJJ, bijvoorbeeld 01-11-2026.');
         return;
       }
       if (fromIso > toIso) {
-        Alert.alert('Periode klopt niet', 'De startdatum ligt na de einddatum.');
+        showAlert('Periode klopt niet', 'De startdatum ligt na de einddatum.');
         return;
       }
       selection = { kind: 'period', fromIso, toIso };
     } else {
       if (!selectedRecordId) {
-        Alert.alert('Kies een beurt', 'Selecteer eerst een onderhoudsbeurt.');
+        showAlert('Kies een beurt', 'Selecteer eerst een onderhoudsbeurt.');
         return;
       }
       selection = { kind: 'record', recordId: selectedRecordId };
@@ -201,7 +193,7 @@ export default function MaintenanceHistoryScreen() {
         .catch(() => undefined);
     } catch (err) {
       logAppError(err, 'Onderhoudsgeschiedenis', 'factuur');
-      Alert.alert(
+      showAlert(
         'Factuur mislukt',
         err instanceof Error && err.message
           ? err.message
@@ -219,7 +211,7 @@ export default function MaintenanceHistoryScreen() {
       await exportStoredInvoicePdf(entry);
     } catch (err) {
       logAppError(err, 'Onderhoudsgeschiedenis', 'factuur opnieuw delen');
-      Alert.alert(
+      showAlert(
         'Opnieuw delen mislukt',
         err instanceof Error && err.message
           ? err.message
@@ -237,7 +229,7 @@ export default function MaintenanceHistoryScreen() {
       await exportMaintenancePdf(activeScooter);
     } catch (err) {
       logAppError(err, 'Onderhoudsgeschiedenis', 'onderhoudspaspoort');
-      Alert.alert(
+      showAlert(
         'PDF mislukt',
         err instanceof Error && err.message
           ? err.message

@@ -1,15 +1,6 @@
 /** Chatdetail — diagnose-gesprek met actiebevestiging. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import {
-  Alert,
-  FlatList,
-  KeyboardAvoidingView,
-  Platform,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { FlatList, KeyboardAvoidingView, Platform, StyleSheet, Text, TextInput, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -26,6 +17,7 @@ import * as scootersService from '@/services/scooters';
 import * as tuningService from '@/services/tuning';
 import { colors, fonts, radii, spacing } from '@/theme';
 import type { ChatMessage, UUID } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 type RouteParams = {
   ChatDetail: { sessionId?: UUID; seedMessage?: string };
@@ -140,10 +132,10 @@ export default function ChatDetailScreen() {
           kmAtService: (a.data.km_at_service as number | null) ?? activeScooter.current_km,
           notes: (a.data.notes as string | null) ?? null,
         });
-        Alert.alert('Opgeslagen', 'Onderhoud is geregistreerd.');
+        showAlert('Opgeslagen', 'Onderhoud is geregistreerd.');
       } else if (a.type === 'UPDATE_KILOMETERS') {
         await scootersService.updateKilometers(activeScooter.id, Number(a.data.current_km));
-        Alert.alert('Opgeslagen', 'Kilometerstand bijgewerkt.');
+        showAlert('Opgeslagen', 'Kilometerstand bijgewerkt.');
       } else if (a.type === 'ADD_TUNING_CHANGE') {
         const result = await tuningService.addChange({
           scooterId: activeScooter.id,
@@ -158,7 +150,7 @@ export default function ChatDetailScreen() {
           );
         } else {
           setQueuedNote(null);
-          Alert.alert('Opgeslagen', 'Tuningwijziging geregistreerd.');
+          showAlert('Opgeslagen', 'Tuningwijziging geregistreerd.');
         }
       } else if (a.type === 'CREATE_REMINDER') {
         await maintenanceService.registerMaintenance({
@@ -168,7 +160,7 @@ export default function ChatDetailScreen() {
           kmAtService: null,
           notes: 'Aangemaakt vanuit diagnose-chat',
         });
-        Alert.alert('Opgeslagen', 'Herinnering als notitie opgeslagen.');
+        showAlert('Opgeslagen', 'Herinnering als notitie opgeslagen.');
       } else if (a.type === 'SAVE_NOTE') {
         const result = await tuningService.addChange({
           scooterId: activeScooter.id,
@@ -181,14 +173,14 @@ export default function ChatDetailScreen() {
           );
         } else {
           setQueuedNote(null);
-          Alert.alert('Opgeslagen', 'Notitie opgeslagen bij tuninggeschiedenis.');
+          showAlert('Opgeslagen', 'Notitie opgeslagen bij tuninggeschiedenis.');
         }
       } else if (a.type === 'OPEN_DIAGNOSIS') {
         // Diagnosedetail bestaat als chat-antwoord; hier alleen bevestiging.
-        Alert.alert('Geopend', 'Dit record zit al in het antwoord hierboven.');
+        showAlert('Geopend', 'Dit record zit al in het antwoord hierboven.');
       }
     } catch (err) {
-      Alert.alert('Mislukt', err instanceof Error ? err.message : 'Actie mislukt.');
+      showAlert('Mislukt', err instanceof Error ? err.message : 'Actie mislukt.');
     }
   }
 

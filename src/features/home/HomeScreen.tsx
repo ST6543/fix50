@@ -1,6 +1,6 @@
 /** Home-dashboard — Dribbble "Automind"-stijl: voertuig-hero, twee gauges, diagnostische tegels, diagnose-knop. */
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useFocusEffect } from '@react-navigation/native';
 import Svg, { Circle } from 'react-native-svg';
@@ -32,6 +32,7 @@ import { buildInsights, applyAiVerwoording, type Insight, type AiVerwoordingItem
 import { fetchAiVerwoording } from '@/services/ai-insights';
 import { formatKmShort, longDateLabel, timeAgo } from '@/lib/format';
 import { colors, fonts, layout, radii, spacing, typography } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
 
@@ -226,7 +227,7 @@ export default function HomeScreen() {
         ? await ImagePicker.requestCameraPermissionsAsync()
         : await ImagePicker.requestMediaLibraryPermissionsAsync();
     if (!permission.granted) {
-      Alert.alert(
+      showAlert(
         'Geen toegang',
         source === 'camera'
           ? 'Geef FIX50 toegang tot je camera om een foto te maken.'
@@ -256,13 +257,12 @@ export default function HomeScreen() {
   }
 
   function openPhotoSheet() {
-    // In de browser doet Alert.alert() niets (react-native-web): kies daar meteen
-    // de fotobibliotheek. Op de desktop is er toch geen camera.
+    // Op de desktop is er geen camera: kies daar meteen de fotobibliotheek.
     if (Platform.OS === 'web') {
       void pickHeroPhoto('library');
       return;
     }
-    Alert.alert('Scooterfoto', 'Maak een foto of kies er één uit je bibliotheek.', [
+    showAlert('Scooterfoto', 'Maak een foto of kies er één uit je bibliotheek.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Camera', onPress: () => void pickHeroPhoto('camera') },
       { text: 'Kies foto', onPress: () => void pickHeroPhoto('library') },
@@ -278,7 +278,7 @@ export default function HomeScreen() {
       await reloadScooters();
       setCropSource(null);
     } catch (err) {
-      Alert.alert('Uploaden mislukt', err instanceof Error ? err.message : 'Onbekende fout.');
+      showAlert('Uploaden mislukt', err instanceof Error ? err.message : 'Onbekende fout.');
     } finally {
       setPhotoBusy(false);
     }

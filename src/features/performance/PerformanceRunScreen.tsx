@@ -1,6 +1,6 @@
 /** Live performance-meting: minimale UI tijdens het rijden — grote cijfers. */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, StyleSheet, Text, View } from 'react-native';
+import { AppState, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import { useFocusEffect, useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
@@ -22,6 +22,7 @@ import { supabase } from '@/lib/supabase';
 import type { TuningChange, TuningSetup, UUID } from '@/types';
 import { performanceRunSchema } from '@/lib/validation';
 import { colors, fonts, spacing, typography } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
 
@@ -171,7 +172,7 @@ export default function PerformanceRunScreen() {
     setPhase('gps');
     const { granted, canAskAgain } = await Location.requestForegroundPermissionsAsync();
     if (!granted) {
-      Alert.alert(
+      showAlert(
         'Locatie nodig',
         'De performance-meter heeft GPS nodig. Zonder toestemming kun je niet meten.',
         [{ text: 'OK', onPress: () => navigation.goBack() }],
@@ -179,7 +180,7 @@ export default function PerformanceRunScreen() {
       return;
     }
     if (!canAskAgain) {
-      Alert.alert('Locatie geblokkeerd', 'Zet locatie aan in je instellingen om te meten.', [
+      showAlert('Locatie geblokkeerd', 'Zet locatie aan in je instellingen om te meten.', [
         { text: 'OK', onPress: () => navigation.goBack() },
       ]);
       return;
@@ -261,7 +262,7 @@ export default function PerformanceRunScreen() {
     const samples = samplesRef.current;
     const metrics = computeMetrics(samples);
     if (!metrics) {
-      Alert.alert('Te weinig data', 'De meting was te kort of GPS gaf te weinig punten.', [
+      showAlert('Te weinig data', 'De meting was te kort of GPS gaf te weinig punten.', [
         { text: 'Opnieuw', onPress: () => setPhase('ready') },
       ]);
       return;
@@ -278,7 +279,7 @@ export default function PerformanceRunScreen() {
     };
     const check = performanceRunSchema.safeParse(candidate);
     if (!check.success) {
-      Alert.alert(
+      showAlert(
         'Meting ongeldig',
         'De resultaten lijken niet fysiek plausibel (gps-ruis?). De meting is niet opgeslagen.',
         [{ text: 'Opnieuw', onPress: () => setPhase('ready') }],
@@ -323,7 +324,7 @@ export default function PerformanceRunScreen() {
           }
         }
         watchRef.current?.remove();
-        Alert.alert(
+        showAlert(
           'Meting lokaal bewaard',
           'Je bent offline. De meting is op dit toestel bewaard en wordt verzonden zodra je weer online bent.' +
             linkNote,
@@ -358,7 +359,7 @@ export default function PerformanceRunScreen() {
       watchRef.current?.remove();
       navigation.replace('PerformanceResult', { runId: saved.id, linkIssue });
     } catch (err) {
-      Alert.alert('Opslaan mislukt', err instanceof Error ? err.message : 'Probeer het opnieuw.', [
+      showAlert('Opslaan mislukt', err instanceof Error ? err.message : 'Probeer het opnieuw.', [
         { text: 'OK' },
       ]);
       setPhase('ready');

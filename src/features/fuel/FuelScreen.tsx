@@ -1,6 +1,6 @@
 /** Tankbeurt-log — verbruik bijhouden als "1 op X" (km per liter) met trend en totaalkosten. */
 import React, { useCallback, useState } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useFocusEffect } from '@react-navigation/native';
 
 import {
@@ -30,6 +30,7 @@ import { fuelLogSchema, eurosToCents, euroSchema } from '@/lib/validation';
 import { formatDate, scooterContextLabel } from '@/lib/format';
 import { colors, fonts, spacing, typography } from '@/theme';
 import type { FuelLog } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 export default function FuelScreen() {
   const { activeScooter } = useScooters();
@@ -210,14 +211,14 @@ export default function FuelScreen() {
     try {
       await shareFuelLog(logs, activeScooter.name);
     } catch {
-      Alert.alert('Delen mislukt', 'Kon het tanklogboek niet delen. Probeer het opnieuw.');
+      showAlert('Delen mislukt', 'Kon het tanklogboek niet delen. Probeer het opnieuw.');
     } finally {
       setSharing(false);
     }
   }
 
   async function handleDelete(log: FuelLog) {
-    Alert.alert('Tankbeurt verwijderen', 'Deze beurt uit je log halen?', [
+    showAlert('Tankbeurt verwijderen', 'Deze beurt uit je log halen?', [
       { text: 'Annuleren', style: 'cancel' },
       {
         text: 'Verwijderen',

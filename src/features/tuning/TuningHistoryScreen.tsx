@@ -4,7 +4,7 @@
  * Afstelhulp (zie JetChangeCard), zodat de koppel-flow op één plek zit.
  */
 import React, { useCallback, useMemo, useState } from 'react';
-import { Alert, FlatList, StyleSheet, Text, View } from 'react-native';
+import { FlatList, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -20,6 +20,7 @@ import { formatDateTime } from '@/lib/format';
 import { logAppError } from '@/lib/error-log';
 import { colors, spacing } from '@/theme';
 import type { TuningChange } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
 
@@ -41,7 +42,7 @@ export default function TuningHistoryScreen() {
       await exportTuningPdf(activeScooter);
     } catch (err) {
       logAppError(err, 'Tuninggeschiedenis', 'tuningrapport');
-      Alert.alert(
+      showAlert(
         'PDF mislukt',
         err instanceof Error && err.message
           ? err.message

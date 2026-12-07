@@ -1,6 +1,6 @@
 /** Profiel — account (met profielfoto), snelkoppelingen, uitloggen. */
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -14,6 +14,7 @@ import * as scootersService from '@/services/scooters';
 import { monthYearLabel } from '@/lib/format';
 import { colors, fonts, radii, spacing, typography } from '@/theme';
 import type { Profile } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
 
@@ -58,15 +59,15 @@ export default function ProfileScreen() {
   }, [profile?.avatar_url]);
 
   /**
-   * Melding na het wijzigen van de foto. Alert.alert() doet niets in de browser
-   * (react-native-web), dus daar zetten we de tekst onder de foto.
+   * Melding na het wijzigen van de foto. Op web staat de tekst onder de foto
+   * (rustiger dan een dialoog voor elke upload), native houdt de gewone Alert.
    */
   function notifyPhoto(title: string, body: string | undefined, tone: 'ok' | 'error' = 'ok') {
     if (Platform.OS === 'web') {
       setPhotoMessage({ text: body ? `${title}: ${body}` : title, tone });
       return;
     }
-    Alert.alert(title, body);
+    showAlert(title, body);
   }
 
   /** Profielfoto wijzigen: gekoppelde scooterfoto (ook op de PDF's) of los. */
@@ -104,13 +105,12 @@ export default function ProfileScreen() {
   }
 
   function pickAvatarSource() {
-    // In de browser doet Alert.alert() niets (react-native-web): kies daar meteen
-    // de fotobibliotheek. Op de desktop is er toch geen camera.
+    // Op de desktop is er geen camera: kies daar meteen de fotobibliotheek.
     if (Platform.OS === 'web') {
       void changeAvatar('library');
       return;
     }
-    Alert.alert('Profielfoto', 'Maak een foto of kies één uit je bibliotheek.', [
+    showAlert('Profielfoto', 'Maak een foto of kies één uit je bibliotheek.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Camera', onPress: () => void changeAvatar('camera') },
       { text: 'Kies foto', onPress: () => void changeAvatar('library') },
@@ -118,7 +118,7 @@ export default function ProfileScreen() {
   }
 
   function handleLogout() {
-    Alert.alert('Uitloggen?', 'Je blijft uitgelogd tot je opnieuw inlogt.', [
+    showAlert('Uitloggen?', 'Je blijft uitgelogd tot je opnieuw inlogt.', [
       { text: 'Annuleren', style: 'cancel' },
       {
         text: 'Uitloggen',

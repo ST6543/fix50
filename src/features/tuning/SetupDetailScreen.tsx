@@ -1,6 +1,6 @@
 /** Setup editor — onderdelen toevoegen/aanpassen/verwijderen. */
 import React, { useEffect, useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -11,6 +11,7 @@ import { useTuningData } from '@/hooks/useAppData';
 import * as tuningService from '@/services/tuning';
 import * as scootersService from '@/services/scooters';
 import { colors, spacing } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 type RouteParams = { SetupDetail: { setupId?: string } };
 type Nav = AppNav;
@@ -110,7 +111,7 @@ export default function SetupDetailScreen() {
       }
       await reload();
       await refreshSetups({ force: true });
-      Alert.alert('Opgeslagen', 'Setup bewaard.', [{ text: 'OK', onPress: () => navigation.goBack() }]);
+      showAlert('Opgeslagen', 'Setup bewaard.', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Opslaan mislukt.');
     } finally {

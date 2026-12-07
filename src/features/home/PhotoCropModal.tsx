@@ -9,10 +9,11 @@
  * zonder die module), dan uploaden we de originele foto in plaats van te falen.
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Alert, Image, Modal, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
+import { Image, Modal, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Button, Slider } from '@/components/ui';
 import { colors, fonts, layout, radii, spacing } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 /** Breedte/hoogte van de hero-foto: volle kaartbreedte, 240 px hoog. */
 export const HERO_PHOTO_ASPECT = 3 / 2;
@@ -186,10 +187,10 @@ export function PhotoCropModal({
     } catch (err) {
       console.log('[hero-foto] bijsnijden mislukt:', err instanceof Error ? err.message : err);
       if (source.base64) {
-        Alert.alert('Bijsnijden lukte niet', 'De foto wordt ongewijzigd opgeslagen.');
+        showAlert('Bijsnijden lukte niet', 'De foto wordt ongewijzigd opgeslagen.');
         onDone({ base64: source.base64, mime: source.mime ?? 'image/jpeg' });
       } else {
-        Alert.alert('Bijsnijden mislukt', 'Kies een andere foto en probeer het opnieuw.');
+        showAlert('Bijsnijden mislukt', 'Kies een andere foto en probeer het opnieuw.');
       }
     } finally {
       setSaving(false);

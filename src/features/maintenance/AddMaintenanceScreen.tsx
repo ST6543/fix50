@@ -1,6 +1,6 @@
 /** Onderhoud registreren — "Ik heb vandaag mijn olie vervangen." — of scan je factuur. */
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -18,6 +18,7 @@ import { shrinkForScan } from '@/lib/image-shrink';
 import { euroSchema, eurosToCents, kmUpdateSchema } from '@/lib/validation';
 import { base64ToBytes, detectImageMime } from '@/lib/base64';
 import { colors, spacing } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
 
@@ -173,14 +174,9 @@ export default function AddMaintenanceScreen() {
       });
       await reload();
       await refreshData({ force: true });
-      if (Platform.OS === 'web') {
-        // Alert is een no-op op web — direct terug, anders blijft het formulier open.
-        navigation.goBack();
-      } else {
-        Alert.alert('Opgeslagen', 'Onderhoud geregistreerd.', [
-          { text: 'OK', onPress: () => navigation.goBack() },
-        ]);
-      }
+      showAlert('Opgeslagen', 'Onderhoud geregistreerd.', [
+        { text: 'OK', onPress: () => navigation.goBack() },
+      ]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Opslaan mislukt.');
     } finally {

@@ -1,6 +1,6 @@
 /** Privacy & gegevens — AVG-uitleg, cache wissen, account verwijderen. */
 import React, { useState } from 'react';
-import { Alert, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 
 import { Button, Card, SectionTitle } from '@/components/ui';
@@ -8,13 +8,14 @@ import { useAuth } from '@/hooks/useAuth';
 import * as authService from '@/services/auth';
 import { clearCache } from '@/services/offline-cache';
 import { colors, spacing } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 export default function PrivacyScreen() {
   const { signOut } = useAuth();
   const [busy, setBusy] = useState(false);
 
   function handleDeleteAccount() {
-    Alert.alert(
+    showAlert(
       'Account verwijderen?',
       'Alles wordt permanent verwijderd: scooters, onderhoud, tuning, metingen en gesprekken. Dit kan niet ongedaan worden.',
       [
@@ -23,7 +24,7 @@ export default function PrivacyScreen() {
           text: 'Definitief verwijderen',
           style: 'destructive',
           onPress: () => {
-            Alert.alert(
+            showAlert(
               'Laatste bevestiging',
               'Weet je het zeker? Je wordt uitgelogd en je gegevens worden opgeruimd.',
               [
@@ -39,9 +40,9 @@ export default function PrivacyScreen() {
                       // 2) Lokaal: cache en sessie opruimen.
                       await clearCache().catch(() => undefined);
                       await signOut().catch(() => undefined);
-                      Alert.alert('Verwijderd', 'Je account en gegevens zijn verwijderd.');
+                      showAlert('Verwijderd', 'Je account en gegevens zijn verwijderd.');
                     } catch (err) {
-                      Alert.alert(
+                      showAlert(
                         'Verwijderen mislukt',
                         err instanceof Error ? err.message : 'Onbekende fout.',
                       );
@@ -87,7 +88,7 @@ export default function PrivacyScreen() {
             variant="secondary"
             onPress={async () => {
               await clearCache().catch(() => undefined);
-              Alert.alert('Klaar', 'Lokale cache gewist.');
+              showAlert('Klaar', 'Lokale cache gewist.');
             }}
           />
           <Text style={styles.hint}>Je online-gegevens blijven gewoon staan en worden opnieuw gecachet.</Text>

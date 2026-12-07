@@ -1,6 +1,6 @@
 /** Tuning tab — huidige setup, setups beheren, geschiedenis en vergelijken. */
 import React, { useCallback } from 'react';
-import { Alert, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useFocusEffect, useNavigation } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
@@ -31,6 +31,7 @@ import { useTuningData } from '@/hooks/useAppData';
 import * as tuningService from '@/services/tuning';
 import { colors, fonts, radii, spacing } from '@/theme';
 import type { TuningSetup } from '@/types';
+import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
 
@@ -69,7 +70,7 @@ export default function TuningScreen({ embedded = false }: { embedded?: boolean 
   }
 
   async function handleDelete(s: TuningSetup) {
-    Alert.alert('Setup verwijderen?', `"${s.name}" wordt verwijderd.`, [
+    showAlert('Setup verwijderen?', `"${s.name}" wordt verwijderd.`, [
       { text: 'Annuleren', style: 'cancel' },
       {
         text: 'Verwijderen',

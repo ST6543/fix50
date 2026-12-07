@@ -22,6 +22,7 @@ import { AppDataProvider } from '@/hooks/useAppData';
 import { colors } from '@/theme';
 import { Loading } from '@/components/ui';
 import ErrorBoundary from '@/components/error-boundary';
+import AppDialogHost from '@/components/app-dialog';
 import { initErrorReporting, installGlobalErrorHandler } from '@/services/error-reporting';
 
 // Fouten uit de app gaan naar error_reports (zie lib/error-log) en onafgevangen
@@ -62,6 +63,8 @@ export default function App() {
           </ScootersProvider>
         </AuthProvider>
       </ErrorBoundary>
+      {/* Meldingen/bevestigingen van showAlert() op web (native gebruikt Alert). */}
+      <AppDialogHost />
     </SafeAreaProvider>
   );
 }

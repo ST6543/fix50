@@ -1,6 +1,6 @@
 /** Scooter toevoegen/bewerken — incl. foto, setup-velden. */
 import React, { useEffect, useState } from 'react';
-import { Alert, Image, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
@@ -16,6 +16,7 @@ import { isBelowLastService, kmBehindMessage, lastServiceKmFromRecords } from '@
 import { scooterSchema, type ScooterInput } from '@/lib/validation';
 import { dailyFromWeekly, weeklyFromDaily } from '@/lib/km-estimate';
 import { colors, fonts, spacing } from '@/theme';
+import { showAlert } from '@/lib/alert';
 
 type RouteParams = { EditScooter: { scooterId?: string } };
 type Nav = AppNav;
@@ -87,15 +88,15 @@ export default function EditScooterScreen() {
   }, [editing?.image_url]);
 
   /**
-   * Melding na het wijzigen van de foto. Alert.alert() doet niets in de browser
-   * (react-native-web), dus daar zetten we de tekst onder de foto.
+   * Melding na het wijzigen van de foto. Op web staat de tekst onder de foto
+   * (rustiger dan een dialoog voor elke upload), native houdt de gewone Alert.
    */
   function notifyPhoto(title: string, body: string | undefined, tone: 'ok' | 'error' = 'ok') {
     if (Platform.OS === 'web') {
       setPhotoMessage({ text: body ? `${title}: ${body}` : title, tone });
       return;
     }
-    Alert.alert(title, body);
+    showAlert(title, body);
   }
 
   /** Foto kiezen/maken en direct uploaden → scooter + profiel + PDF-dossiers. */
@@ -146,13 +147,7 @@ export default function EditScooterScreen() {
 
   function removePhoto() {
     if (!editing?.image_url) return;
-    // In de browser doet Alert.alert() niets: vraag het daar met de gewone bevestiging.
-    if (Platform.OS === 'web') {
-      if (!window.confirm('De foto verdwijnt van je profiel en uit je dossiers. Verwijderen?')) return;
-      void clearPhoto();
-      return;
-    }
-    Alert.alert('Foto verwijderen?', 'De foto verdwijnt van je profiel en uit je dossiers.', [
+    showAlert('Foto verwijderen?', 'De foto verdwijnt van je profiel en uit je dossiers.', [
       { text: 'Annuleren', style: 'cancel' },
       { text: 'Verwijderen', style: 'destructive', onPress: () => void clearPhoto() },
     ]);
@@ -226,7 +221,7 @@ export default function EditScooterScreen() {
         .then(lastServiceKmFromRecords)
         .catch(() => null);
       if (isBelowLastService(parsed.data.current_km, lastKm)) {
-        Alert.alert('Lager dan je vorige beurt', kmBehindMessage(parsed.data.current_km, lastKm!), [
+        showAlert('Lager dan je vorige beurt', kmBehindMessage(parsed.data.current_km, lastKm!), [
           { text: 'Aanpassen', style: 'cancel' },
           { text: 'Toch opslaan', onPress: () => void persist(parsed.data) },
         ]);
@@ -272,7 +267,7 @@ export default function EditScooterScreen() {
         }
       }
       await reload();
-      Alert.alert('Opgeslagen', 'Scooter bewaard.', [{ text: 'OK', onPress: () => navigation.goBack() }]);
+      showAlert('Opgeslagen', 'Scooter bewaard.', [{ text: 'OK', onPress: () => navigation.goBack() }]);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Opslaan mislukt.');
     } finally {
