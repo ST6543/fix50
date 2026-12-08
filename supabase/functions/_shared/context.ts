@@ -49,35 +49,129 @@ export async function searchDiagnosis(
   return (data ?? []) as SearchedDiagnosis[];
 }
 
-/** Zoekt ook met losse termen als de volledige vraag weinig oplevert. */
+/**
+ * Woorden die in een Nederlandse klacht niets zeggen over de techniek.
+ * "start" staat er bewust NIET in: dat is juist het kernwoord bij een startklacht.
+ */
+const STOPWORDS = new Set([
+  'maar', 'nog', 'steeds', 'niet', 'geen', 'mijn', 'hij', 'zij', 'het', 'een', 'dat', 'dit', 'deze',
+  'wel', 'ook', 'als', 'dan', 'heb', 'hebt', 'heeft', 'hebben', 'zijn', 'was', 'waren', 'wordt', 'worden',
+  'voor', 'met', 'van', 'tot', 'toch', 'even', 'heel', 'veel', 'weer', 'gisteren', 'vandaag', 'altijd',
+  'soms', 'nogal', 'maakt', 'maken', 'doet', 'doen', 'gaat', 'gaan', 'zit', 'zitten', 'loopt', 'lopen',
+  'naar', 'over', 'onder', 'boven', 'waarom', 'hoezo', 'welke', 'want', 'dus', 'alleen', 'gewoon',
+  'probleem', 'ding', 'dingen', 'weer', 'weinig', 'meer', 'erg', 'ergens', 'iets', 'niets', 'precies',
+]);
+
+/** Systeemnamen uit de klacht → de FIX50-categorie die daar bij hoort. */
+const SYSTEM_QUERIES: { pattern: RegExp; query: string }[] = [
+  { pattern: /\b(vonk|vonkt|vonken|ontsteking|bougie|bougiedop|cdi|pickup)\b/, query: 'Ontsteking' },
+  {
+    pattern: /\b(benzine|brandstof|tank|carburateur|sproeier|vlotter|choke|membraan)\b/,
+    query: 'Brandstof',
+  },
+  { pattern: /\b(compressie|zuiger|zuigerveren|cilinder|cilinderkop)\b/, query: 'Motor Intern' },
+  {
+    pattern: /\b(startmotor|startknop|startrelais|relais|accu|contactslot|remschakelaar)\b/,
+    query: 'Startsysteem',
+  },
+  { pattern: /\b(luchtfilter|inlaat|spruitstuk|luchtbox)\b/, query: 'Luchtinlaat' },
+  { pattern: /\b(variator|rollen|snaar|koppeling|drukveer|vario)\b/, query: 'CVT' },
+];
+
+const COMPLAINT_QUERIES: { pattern: RegExp; query: string }[] = [
+  {
+    pattern: /\bstart(t|en)?\b[^.!?]{0,25}\b(niet|moeilijk|slecht)\b|\bslaat\s+niet\s+aan\b/,
+    query: 'start niet',
+  },
+  { pattern: /\bloopt\s+(slecht|onregelmatig)\b/, query: 'loopt slecht' },
+  { pattern: /\btrekt\s+(slecht|niet|traag)\b/, query: 'trekt slecht' },
+  { pattern: /\b(heet|oververhit|warmloper)\b/, query: 'wordt heet' },
+  { pattern: /\b(rata?elt?|tikt|giert|bromt|geluid|herrie)\b/, query: 'maakt geluid' },
+  { pattern: /\b(accu|elektrisch|verlichting|kortsluiting|zekering)\b/, query: 'elektrisch probleem' },
+];
+
+/**
+ * Zoekvragen voor één klacht: de volledige zin, de herkende klacht, de
+ * genoemde systemen en de langste inhoudswoorden. Zo mist de zoekfunctie geen
+ * relevante records als de zin te lang is voor full-text search.
+ */
+export function buildSearchQueries(message: string, previousUserMessages: string[] = []): string[] {
+  const lower = message.toLowerCase();
+  const out: string[] = [message.trim()];
+
+  // Klacht en systemen ook uit de laatste beurten halen: een vervolgvraag als
+  // "de bougie is nat" alleen levert te weinig context voor de zoekfunctie,
+  // waardoor de startklacht uit beeld raakt.
+  const contextText = [message, ...previousUserMessages.slice(-2)].join(' ').toLowerCase();
+
+  for (const c of COMPLAINT_QUERIES) {
+    if (c.pattern.test(contextText)) out.push(c.query);
+  }
+  for (const s of SYSTEM_QUERIES) {
+    if (s.pattern.test(contextText)) out.push(s.query);
+  }
+
+  const words = lower
+    .split(/[^a-zà-ÿ0-9]+/)
+    .filter((w) => w.length >= 4 && !STOPWORDS.has(w))
+    .sort((a, b) => b.length - a.length)
+    .slice(0, 2);
+  out.push(...words);
+
+  const seen = new Set<string>();
+  const unique: string[] = [];
+  for (const q of out.map((x) => x.trim())) {
+    const key = q.toLowerCase();
+    if (!q || seen.has(key)) continue;
+    seen.add(key);
+    unique.push(q);
+  }
+  return unique.slice(0, 6);
+}
+
+/**
+ * Hetzelfde probleem staat in de database per bloktype ("Geen vonk" 6×).
+ * Zonder dedupe vullen die duplicaten alle prompt-slots en ziet de AI de rest
+ * van de kennisbank niet meer. Het eerste voorkomen wint; binnen één zoekvraag
+ * sorteert de RPC al op score, en zo blijft de volgorde over meerdere
+ * zoekvragen heen gespreid (elke vraag draagt zijn eigen treffers bij).
+ */
+export function dedupeByProblem(rows: SearchedDiagnosis[]): SearchedDiagnosis[] {
+  const seen = new Set<string>();
+  const out: SearchedDiagnosis[] = [];
+  for (const row of rows) {
+    const key = row.problem.toLowerCase().replace(/\s+/g, ' ').trim();
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(row);
+  }
+  return out;
+}
+
+/**
+ * Database-eerst zoeken met meerdere vraagvarianten, ontdubbeld op probleem.
+ * Geeft tot 12 verschillende FIX50-problemen terug, zodat de AI oorzaken kan
+ * uitsluiten in plaats van zes keer dezelfde rij te zien.
+ */
 export async function searchWithFallback(
   serviceClient: { rpc: Function },
   message: string,
   engineType: string | null,
+  limit = 12,
+  previousUserMessages: string[] = [],
 ): Promise<SearchedDiagnosis[]> {
-  const primary = await searchDiagnosis(serviceClient, message, engineType, 8);
-  if (primary.length > 0 && primary[0]!.score >= 1.5) return primary;
+  const queries = buildSearchQueries(message, previousUserMessages);
+  const all: SearchedDiagnosis[] = [];
 
-  // Val terug op de langste woorden uit de vraag (typo's blijven via trigram matchen).
-  const words = message
-    .toLowerCase()
-    .split(/[^a-zà-ÿ0-9]+/)
-    .filter((w) => w.length >= 4)
-    .sort((a, b) => b.length - a.length)
-    .slice(0, 3);
-  const seen = new Set(primary.map((p) => p.id));
-  const extra: SearchedDiagnosis[] = [];
-  for (const w of words) {
-    const hits = await searchDiagnosis(serviceClient, w, engineType, 4);
-    for (const h of hits) {
-      if (!seen.has(h.id)) {
-        seen.add(h.id);
-        extra.push(h);
-      }
-    }
-    if (primary.length + extra.length >= 10) break;
+  // Per zoekvraag een paar treffers, zodat één systeem (bijv. alle "start"-
+  // records) niet de hele lijst vult en de rest van de kennisbank onzichtbaar wordt.
+  for (const query of queries) {
+    const hits = await searchDiagnosis(serviceClient, query, engineType, 4);
+    all.push(...hits);
+    if (all.length >= limit * 3) break;
   }
-  return [...primary, ...extra].slice(0, 10);
+
+  return dedupeByProblem(all).slice(0, limit);
 }
 
 export async function getScooterContext(
@@ -167,7 +261,9 @@ export function formatDiagnosisForPrompt(rows: SearchedDiagnosis[]): string {
   return rows
     .map((r, i) => {
       const parts = [
-        `#${i + 1} [relevantie ${Number(r.score).toFixed(1)}]`,
+        // Het id staat erbij zodat de AI een OPEN_DIAGNOSIS-actie alleen met een
+        // bestaand record kan voorstellen (en niet een id verzint).
+        `#${i + 1} [id: ${r.id}] [relevantie ${Number(r.score).toFixed(1)}]`,
         `Categorie: ${r.category} | Bloktype: ${r.engine_type}`,
         `Probleem: ${r.problem}`,
         r.symptoms ? `Symptomen: ${r.symptoms}` : null,

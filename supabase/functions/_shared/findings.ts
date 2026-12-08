@@ -1,0 +1,273 @@
+/**
+ * Vastgestelde checks uit het gesprek — de redeneerlaag onder de diagnose-chat.
+ *
+ * Waarom deze module: een gebruiker zegt meestal al wat hij gecontroleerd heeft
+ * ("ik heb vonk en er zit benzine in de tank, maar hij start niet"). Zonder deze
+ * laag herhaalt de AI die check of zegt hij dat de database er niets over heeft.
+ * Hier leiden we deterministisch af:
+ *   1. wat de gebruiker al zeker weet (en hoe sterk dat bewijs is),
+ *   2. welke FIX50-oorzaken daarmee afvallen,
+ *   3. welke check logisch volgt — volgens de FIX50-volgorde
+ *      brandstof → vonk → compressie (zie docs/playstore-launchpack.md).
+ *
+ * Puur TypeScript (geen Deno-globals), dus dezelfde code is met jest te testen.
+ * De module verzint geen technische feiten: hij leest alleen wat de gebruiker
+ * schreef en koppelt dat aan de checks die de FIX50-diagnoserecords zelf noemen.
+ */
+
+export type CheckState = 'aanwezig' | 'zwak' | 'afwezig';
+
+export type FindingKey =
+  | 'vonk'
+  | 'brandstof_tank'
+  | 'brandstof_cilinder'
+  | 'compressie'
+  | 'startmotor';
+
+export interface Finding {
+  key: FindingKey;
+  /** Korte regel voor in het antwoord, bijv. "Vonk". */
+  label: string;
+  state: CheckState;
+  /** Wat deze staat wel en niet bewijst — voorkomt overinterpretatie door het model. */
+  meaning: string;
+}
+
+const STATE_LABEL: Record<CheckState, string> = {
+  aanwezig: 'aanwezig / gecontroleerd',
+  zwak: 'zwak / twijfelachtig',
+  afwezig: 'afwezig / niet in orde',
+};
+
+function vonkState(t: string): CheckState | null {
+  if (/\b(geen|niet\s+echt\s+een)\s+(vonk|vonken)\b/.test(t)) return 'afwezig';
+  if (/\bvonkt\s+(niet|nauwelijks|niet\s+goed)\b/.test(t)) return 'afwezig';
+  if (/\bniet\s+(vonken|vonkt)\b/.test(t)) return 'afwezig';
+  if (/\bvonk\s+(is\s+)?(weg|foetsie|verdwenen)\b/.test(t)) return 'afwezig';
+  if (/\bzwakke?\s+vonk\b/.test(t) || /\bvonk\s+(is\s+)?zwak\b/.test(t)) return 'zwak';
+  if (/\b(vonk|vonkt|vonken)\b/.test(t)) return 'aanwezig';
+  return null;
+}
+
+function brandstofTankState(t: string): CheckState | null {
+  if (/\b(geen|nauwelijks)\s+(benzine|brandstof)\b/.test(t)) return 'afwezig';
+  if (/\btank\s+(is\s+)?(leeg|droog)\b/.test(t) || /\blege\s+tank\b/.test(t)) return 'afwezig';
+  if (/\b(benzine|brandstof)\b/.test(t)) return 'aanwezig';
+  return null;
+}
+
+function brandstofCilinderState(t: string): CheckState | null {
+  if (/\bbougie\s+(is\s+)?(nat|vochtig)\b/.test(t) || /\bnatte\s+bougie\b/.test(t)) return 'aanwezig';
+  if (/\bverzuipt?\b|\bverzopen\b/.test(t)) return 'aanwezig';
+  if (/\bbougie\s+(is\s+)?droog\b/.test(t) || /\bdroge\s+bougie\b/.test(t)) return 'afwezig';
+  return null;
+}
+
+function compressieState(t: string): CheckState | null {
+  if (/\bgeen\s+compressie\b/.test(t)) return 'afwezig';
+  if (/\bcompressie\s+(is\s+)?(weg|laag|slecht|te\s+laag)\b/.test(t)) return 'afwezig';
+  if (/\bcompressie\s+(is\s+)?(goed|ok|in\s+orde|prima)\b/.test(t)) return 'aanwezig';
+  if (/\bgoede\s+compressie\b/.test(t)) return 'aanwezig';
+  return null;
+}
+
+function startmotorState(t: string): CheckState | null {
+  if (/\bstartmotor\s+(draait|gaat)\s+niet\b/.test(t)) return 'afwezig';
+  if (/\bstartmotor\s+doet\s+(niks|niets)\b/.test(t)) return 'afwezig';
+  if (/\bstartmotor\s+(draait|gaat\s+rond|slaat\s+rond)\b/.test(t)) return 'aanwezig';
+  if (/\bhij\s+draait\s+rond\b/.test(t)) return 'aanwezig';
+  return null;
+}
+
+const MEANING: Record<FindingKey, Record<CheckState, string>> = {
+  vonk: {
+    aanwezig:
+      'Er is een vonk: oorzaken die alleen op een ontbrekende vonk berusten vallen af. Een zwakke vonk onder belasting is hiermee nog niet uitgesloten.',
+    zwak: 'De vonk is zwak: de ontsteking is nog niet uitgesloten, maar ook niet bevestigd.',
+    afwezig: 'Geen vonk: ontsteking en het elektrische circuit zijn het eerste spoor.',
+  },
+  brandstof_tank: {
+    aanwezig:
+      'Er zit brandstof in de tank. Let op: dat bewijst niet dat brandstof de cilinder bereikt (filter, kraantje, vlotter, sproeier).',
+    zwak: 'Brandstof is onzeker: controleer eerst of er echt brandstof in de tank zit.',
+    afwezig: 'De tank is leeg of er is geen brandstof: eerst brandstof aanvullen.',
+  },
+  brandstof_cilinder: {
+    aanwezig:
+      'De bougie is nat: brandstof bereikt de cilinder, dus brandstoftoevoer (filter, slang, kraantje, vlotter) valt af.',
+    zwak: 'De bougie is twijfelachtig nat: herhaal de controle na een startpoging.',
+    afwezig: 'De bougie is droog: er komt geen brandstof in de cilinder; zoek in de brandstoftoevoer.',
+  },
+  compressie: {
+    aanwezig: 'Compressie is gemeten en goed: zuiger/veren en pakkingen vallen af.',
+    zwak: 'Compressie is twijfelachtig: een echte compressietest geeft zekerheid.',
+    afwezig: 'Geen of lage compressie: motorintern (zuiger, veren, pakkingen) is het spoor.',
+  },
+  startmotor: {
+    aanwezig:
+      'De startmotor draait de motor rond: accu, startrelais en startknop zijn geen hoofdoorzaak meer.',
+    zwak: 'De startmotor draait twijfelachtig rond: accu/relais blijven verdacht.',
+    afwezig: 'De startmotor draait niet rond: eerst het startcircuit (accu, relais, startknop).',
+  },
+};
+
+const LABEL: Record<FindingKey, string> = {
+  vonk: 'Vonk',
+  brandstof_tank: 'Brandstof in de tank',
+  brandstof_cilinder: 'Brandstof in de cilinder (bougie nat/droog)',
+  compressie: 'Compressie',
+  startmotor: 'Startmotor draait rond',
+};
+
+/**
+ * Leest de checks uit de gebruikersberichten (oudste eerst). De laatste
+ * vermelding wint: zegt iemand eerst "geen vonk" en later "vonk is er", dan
+ * geldt de laatste stand.
+ */
+export function extractFindings(texts: string[]): Finding[] {
+  const found = new Map<FindingKey, CheckState>();
+  for (const raw of texts) {
+    const t = (raw ?? '').toLowerCase().replace(/\s+/g, ' ').trim();
+    if (!t) continue;
+    const read: Array<[FindingKey, CheckState | null]> = [
+      ['vonk', vonkState(t)],
+      ['brandstof_tank', brandstofTankState(t)],
+      ['brandstof_cilinder', brandstofCilinderState(t)],
+      ['compressie', compressieState(t)],
+      ['startmotor', startmotorState(t)],
+    ];
+    for (const [key, state] of read) {
+      if (state) found.set(key, state);
+    }
+  }
+  return [...found.entries()].map(([key, state]) => ({
+    key,
+    label: LABEL[key],
+    state,
+    meaning: MEANING[key][state],
+  }));
+}
+
+/** "hij start niet", "krijg hem niet aan", "slaat niet aan" → startklacht. */
+export function hasStartComplaint(texts: string[]): boolean {
+  return texts.some((raw) => {
+    const t = (raw ?? '').toLowerCase();
+    return (
+      // "start niet", maar ook "start nog steeds niet" / "start moeilijk koud".
+      /\bstart(t|en)?\b[^.!?]{0,25}\b(niet|moeilijk|slecht)\b/.test(t) ||
+      /\bniet\s+(aan\s+de\s+praat|aangeslagen|gestart)\b/.test(t) ||
+      /\bslaat\s+niet\s+aan\b/.test(t) ||
+      /\bkrijg\s+(hem|haar|mijn\s+\w+)\s+niet\s+aan\b/.test(t)
+    );
+  });
+}
+
+/**
+ * Waarom een FIX50-record niet meer past bij wat de gebruiker al weet.
+ * null = het record blijft een geldige mogelijkheid.
+ */
+export function isRuledOut(problem: string, findings: Finding[]): string | null {
+  const p = problem.toLowerCase();
+  const state = (key: FindingKey) => findings.find((f) => f.key === key)?.state;
+
+  if (state('vonk') === 'aanwezig' && /geen vonk|zwakke vonk|vonk valt weg/.test(p)) {
+    return 'vonk is al aanwezig';
+  }
+  if (
+    state('brandstof_cilinder') === 'aanwezig' &&
+    /brandstoffilter|brandstofslang|vlotter|geen brandstof|kraantje|tank\s+(is\s+)?leeg/.test(p)
+  ) {
+    return 'brandstof bereikt de cilinder (bougie nat)';
+  }
+  if (
+    state('compressie') === 'aanwezig' &&
+    /zuigerveren versleten|zuiger versleten|compressie/.test(p)
+  ) {
+    return 'compressie is al gemeten als goed';
+  }
+  if (
+    state('startmotor') === 'aanwezig' &&
+    /startmotor draait niet|startmotor draait zwak|startrelais|startknop|remschakelaar/.test(p)
+  ) {
+    return 'de startmotor draait al rond';
+  }
+  return null;
+}
+
+/** Splitst de records in "past nog" en "valt af door een bevestigde check". */
+export function filterRuledOut<T extends { problem: string }>(
+  rows: T[],
+  findings: Finding[],
+): { kept: T[]; removed: { problem: string; reason: string }[] } {
+  const kept: T[] = [];
+  const removed: { problem: string; reason: string }[] = [];
+  for (const row of rows) {
+    const reason = isRuledOut(row.problem, findings);
+    if (reason) removed.push({ problem: row.problem, reason });
+    else kept.push(row);
+  }
+  return { kept, removed };
+}
+
+/**
+ * De ene check die logisch volgt, in de FIX50-volgorde brandstof → vonk →
+ * compressie. Geeft null als het geen startklacht is of als alles al bekend is.
+ */
+export function nextCheckHint(
+  findings: Finding[],
+  opts: { startComplaint: boolean },
+): string | null {
+  if (!opts.startComplaint) return null;
+  const state = (key: FindingKey) => findings.find((f) => f.key === key)?.state;
+
+  if (state('brandstof_tank') === 'afwezig') {
+    return 'Vul eerst brandstof bij en probeer opnieuw (FIX50-volgorde: brandstof → vonk → compressie).';
+  }
+  if (state('startmotor') === 'afwezig') {
+    return 'Controleer eerst het startcircuit: accu, startrelais en startknop (FIX50-records onder Startsysteem).';
+  }
+  if (state('brandstof_cilinder') === 'afwezig') {
+    return 'Zoek in de brandstoftoevoer: brandstoffilter, slang/kraantje en vlotter (FIX50-records onder Brandstof).';
+  }
+  if (state('vonk') === 'afwezig') {
+    return 'Zoek in de ontsteking: bougie, bougiedop, kabel en CDI/ontstekingsspoel (FIX50-records onder Ontsteking).';
+  }
+  if (state('vonk') === 'zwak') {
+    return 'Controleer eerst bougie en bougiedop: een zwakke vonk is nog niet uitgesloten.';
+  }
+  if (state('brandstof_cilinder') !== 'aanwezig') {
+    return 'Vraag of de bougie nat of droog is na een startpoging: nat = brandstof komt aan, droog = brandstoftoevoer.';
+  }
+  if (state('compressie') !== 'aanwezig') {
+    return 'Stel een compressietest voor (FIX50-record "Zuigerveren versleten" noemt deze meting): vonk en brandstof zijn er al.';
+  }
+  return 'Vonk, brandstof en compressie zijn gecontroleerd; kijk naar de luchtinlaat (FIX50-records onder Luchtinlaat).';
+}
+
+/** Leesbare sectie voor de systeemprompt (leeg = geen checks genoemd). */
+export function formatFindingsForPrompt(
+  findings: Finding[],
+  removed: { problem: string; reason: string }[] = [],
+  nextCheck: string | null = null,
+): string {
+  if (findings.length === 0 && removed.length === 0 && !nextCheck) return '';
+  const lines: string[] = [];
+  if (findings.length > 0) {
+    lines.push('VASTGESTELDE CHECKS (de gebruiker noemde dit zelf — dit is je startpunt):');
+    for (const f of findings) {
+      lines.push(`- ${f.label}: ${STATE_LABEL[f.state]} — ${f.meaning}`);
+    }
+  } else {
+    lines.push('VASTGESTELDE CHECKS: geen — de gebruiker heeft nog niets gecontroleerd.');
+  }
+  if (removed.length > 0) {
+    lines.push('');
+    lines.push('VALT AF DOOR DEZE CHECKS (noem deze niet meer als mogelijkheid):');
+    for (const r of removed) lines.push(`- ${r.problem} (${r.reason})`);
+  }
+  if (nextCheck) {
+    lines.push('');
+    lines.push(`VOLGENDE CHECK (gebruik dit als je ene vraag): ${nextCheck}`);
+  }
+  return lines.join('\n');
+}

@@ -11,6 +11,13 @@ import { callAi } from '../_shared/ai.ts';
 import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
 import {
+  extractFindings,
+  filterRuledOut,
+  hasStartComplaint,
+  nextCheckHint,
+  type Finding,
+} from '../_shared/findings.ts';
+import {
   formatDiagnosisForPrompt,
   getMaintenanceContext,
   getTuningContext,
@@ -112,9 +119,19 @@ Deno.serve(async (req: Request) => {
     sessionId = (newSession as { id: string }).id;
   }
 
-  // 6) Database eerst: relevante FIX50-records ophalen
+  // 6) Gespreksgeschiedenis eerst: die bepaalt de zoekvragen én de checks.
+  const history = await getRecentMessages(admin as never, sessionId, 8);
+  const previousUserTexts = history.filter((m) => m.role === 'user').map((m) => m.content);
+
+  // Database eerst: relevante FIX50-records ophalen (met de eerdere klacht als context).
   const engineType = scooter?.engine_type ?? null;
-  const diagnosisRows = await searchWithFallback(admin as never, message, engineType);
+  const diagnosisRows = await searchWithFallback(
+    admin as never,
+    message,
+    engineType,
+    12,
+    previousUserTexts,
+  );
   const maintenance = scooter
     ? await getMaintenanceContext(admin as never, scooter.id)
     : { recent: [], openReminders: [] };
@@ -123,8 +140,19 @@ Deno.serve(async (req: Request) => {
   // Gebruikersbericht opslaan vóór de AI-call (ook bij timeout zit het gesprek vast in de geschiedenis).
   await admin.from('chat_messages').insert({ chat_session_id: sessionId, role: 'user', message });
 
-  const diagnosisBlock = formatDiagnosisForPrompt(diagnosisRows);
-  const recent = await getRecentMessages(admin as never, sessionId, 8);
+  // Checks die de gebruiker in dit gesprek al noemde (laatste stand telt) +
+  // de FIX50-oorzaken die daardoor afvallen. Zo hoeft de AI niet te zeggen dat
+  // de database niets weet van "vonk is er, benzine zit erin, hij start niet".
+  const userTexts = [...previousUserTexts];
+  if (userTexts[userTexts.length - 1]?.trim() !== message.trim()) userTexts.push(message);
+  const findings = extractFindings(userTexts);
+  const { kept, removed } = filterRuledOut(diagnosisRows, findings);
+  // Als elke rij afvalt (bijv. alleen vonk-records gevonden), houd de zoektreffers
+  // als vangnet: een lege lijst maakt de AI pas echt blind.
+  const relevantRows = kept.length > 0 ? kept : diagnosisRows;
+  const nextCheck = nextCheckHint(findings, { startComplaint: hasStartComplaint(userTexts) });
+
+  const diagnosisBlock = formatDiagnosisForPrompt(relevantRows);
 
   // 7) AI redeneerlaag
   let assistantMessage: string | null = null;
@@ -132,8 +160,20 @@ Deno.serve(async (req: Request) => {
   let usedFallback = false;
 
   const turns = [
-    { role: 'system' as const, content: buildSystemPrompt({ scooter, diagnosisRows, maintenance, tuningContext, blockContext: buildBlockContext(scooter) }) },
-    ...recent.slice(0, -1).map((m) => ({ role: m.role, content: m.content })),
+    {
+      role: 'system' as const,
+      content: buildSystemPrompt({
+        scooter,
+        diagnosisRows: relevantRows,
+        maintenance,
+        tuningContext,
+        blockContext: buildBlockContext(scooter),
+        findings,
+        ruledOut: removed,
+        nextCheck,
+      }),
+    },
+    ...history.map((m) => ({ role: m.role, content: m.content })),
     { role: 'user' as const, content: buildUserTurn(message, diagnosisBlock) },
   ];
 
@@ -141,12 +181,29 @@ Deno.serve(async (req: Request) => {
   if (ai.ok && ai.content) {
     try {
       const jsonText = ai.content.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
-      const validated = aiResponseSchema.safeParse(JSON.parse(jsonText));
+      const raw = JSON.parse(jsonText) as unknown;
+      const validated = aiResponseSchema.safeParse(raw);
       if (validated.success) {
         assistantMessage = validated.data.message;
         action = validated.data.action ?? null;
       } else {
-        console.error('AI-output faalde schema-validatie:', validated.error.issues[0]?.message);
+        // Een ongeldige actie mag het hele antwoord niet weggooien: de tekst is
+        // nog steeds bruikbaar, alleen de actie vervalt (er wordt niets uitgevoerd).
+        const text = (raw as { message?: unknown } | null)?.message;
+        const fallbackParse =
+          typeof text === 'string' && text.trim().length > 0
+            ? aiResponseSchema.safeParse({ message: text, action: null })
+            : null;
+        if (fallbackParse?.success) {
+          assistantMessage = fallbackParse.data.message;
+          action = null;
+          console.error(
+            'AI-actie ongeldig, antwoord zonder actie gebruikt:',
+            validated.error.issues[0]?.message,
+          );
+        } else {
+          console.error('AI-output faalde schema-validatie:', validated.error.issues[0]?.message);
+        }
       }
     } catch {
       console.error('AI-output was geen geldige JSON');
@@ -156,7 +213,7 @@ Deno.serve(async (req: Request) => {
   // 8) Fallback: database-antwoord zonder AI — diagnose blijft deels bruikbaar.
   if (!assistantMessage) {
     usedFallback = true;
-    assistantMessage = buildFallbackMessage(message, diagnosisRows);
+    assistantMessage = buildFallbackMessage(message, relevantRows, findings);
   }
 
   // 9) Assistant-bericht met metadata opslaan
@@ -165,9 +222,11 @@ Deno.serve(async (req: Request) => {
     role: 'assistant',
     message: assistantMessage,
     metadata: {
-      diagnosis_ids: diagnosisRows.slice(0, 8).map((r) => r.id),
+      diagnosis_ids: relevantRows.slice(0, 8).map((r) => r.id),
       action_proposed: action ?? null,
       fallback: usedFallback,
+      // Alleen de foutcode van de AI-call (geen key, geen gebruikersdata).
+      ai_error: usedFallback ? (ai.error ?? 'schema') : null,
     },
   });
   await admin
@@ -180,7 +239,7 @@ Deno.serve(async (req: Request) => {
     message: assistantMessage,
     action: action,
     fallback: usedFallback,
-    sources: diagnosisRows.slice(0, 5).map((r: SearchedDiagnosis) => ({
+    sources: relevantRows.slice(0, 5).map((r: SearchedDiagnosis) => ({
       id: r.id,
       category: r.category,
       problem: r.problem,
@@ -189,14 +248,24 @@ Deno.serve(async (req: Request) => {
   });
 });
 
-function buildFallbackMessage(message: string, rows: SearchedDiagnosis[]): string {
+function buildFallbackMessage(
+  message: string,
+  rows: SearchedDiagnosis[],
+  findings: Finding[] = [],
+): string {
   if (rows.length === 0) {
     return 'Ik kan dit op basis van de beschikbare FIX50-gegevens nog niet betrouwbaar bepalen. ' +
       'Kun je iets meer vertellen, bijvoorbeeld of de motor start en of het probleem koud of warm optreedt?';
   }
   const top = rows.slice(0, 3);
+  const known =
+    findings.length > 0
+      ? `Wat je al noemde: ${findings.map((f) => `${f.label.toLowerCase()} (${f.state})`).join(', ')}. `
+      : '';
   const lines: string[] = [
-    'Ik kan de AI-assistent momenteel niet bereiken. Deze FIX50-diagnoses passen het meest bij je klacht:',
+    'Ik kan de AI-assistent momenteel niet bereiken. ' +
+      known +
+      'Deze FIX50-diagnoses passen nog het meest bij je klacht:',
     '',
   ];
   for (const r of top) {
