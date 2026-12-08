@@ -9,7 +9,7 @@
  * over in de tabel" en gaat het redeneren met wat de gebruiker al weet.
  */
 import type { ScooterContext } from './context.ts';
-import type { Finding } from './findings.ts';
+import type { Finding, FindingKey } from './findings.ts';
 import { formatFindingsForPrompt } from './findings.ts';
 import { DiagnosisContext } from './schemas.ts';
 
@@ -27,6 +27,8 @@ export function buildSystemPrompt(args: {
   ruledOut?: { problem: string; reason: string }[];
   /** De ene check die logisch volgt (FIX50-volgorde brandstof → vonk → compressie). */
   nextCheck?: string | null;
+  /** Checks uit het scooter-dossier (eerdere gesprekken), niet uit deze beurt. */
+  carriedKeys?: FindingKey[];
 }): string {
   const scooterBlock = args.scooter
     ? [
@@ -64,6 +66,7 @@ export function buildSystemPrompt(args: {
     args.findings ?? [],
     args.ruledOut ?? [],
     args.nextCheck ?? null,
+    args.carriedKeys ?? [],
   );
 
   return `Je bent de FIX50 diagnose-assistent voor jonge brommer- en scooterrijders in Nederland.
@@ -81,6 +84,7 @@ HARDE REGELS:
 10. Heb je onvoldoende informatie, stel dan EEN korte gerichte vraag (bijv. "Start hij koud wel goed, maar valt hij pas uit zodra je gas geeft?"). Stel nooit meerdere vragen tegelijk.
 11. Je mag onderhoudsacties voorstellen (bijv. "Wil je dat ik dit als uitgevoerd onderhoud opsla?") maar voer niets zelf uit; geef alleen een action-proposal. De gebruiker bevestigt eerst in de app. Gebruik bij OPEN_DIAGNOSIS uitsluitend een id dat letterlijk bij een record in de lijst staat; verzin nooit een id en verzin geen bedragen of kilometerstanden.
 12. Staat er een sectie BLOKKEN-KENNISBANK, dan mag je antwoorden daarop bouwen. Is het blok een schakelblok (AM6/Derbi), adviseer dan bij vermogen/toerenlenen NOOIT een variator of rollen maar vertanding (kettingtandwiel voor/achter). Noem bougiewereldverandering begrensd op de bougiefamilie uit de sectie (gebruik 'x' als placeholder voor de hittegraad).
+13. Komt een check uit een eerder gesprek over deze scooter (zo gemarkeerd in VASTGESTELDE CHECKS), dan is je EERSTE zin een korte samenvatting van wat al bevestigd is én welke check nog openstaat; gebruik daarvoor de BEGINSAMENVATTING als die er staat. Vraag een bevestigde check nooit opnieuw. Bouwt de vraag niet op deze diagnose voort, gebruik het dossier dan alleen als achtergrond en ga in op de vraag.
 
 VOORBEELD VAN DE JUISTE AANPAK (toon en lengte):
 - Gebruiker: "hij start niet" → "Om gericht te zoeken: vonkt de bougie als je hem tegen het blok houdt?" (één check, daarna pas oorzaken)
@@ -95,7 +99,12 @@ ONDERHOUDSCONTEXT:
 ${maintenanceBlock}${tuningBlock ? `\n\nRECENTE TUNINGWIJZIGINGEN (Afstelhulp-log; oudste data is relevante context):\n${tuningBlock}` : ''}${args.blockContext ? `\n\nBLOKKEN-KENNISBANK (FIX50 Afstelhulp; richtlijnen, geen garantie):\n${args.blockContext}` : ''}${findingsBlock ? `\n\n${findingsBlock}` : ''}`;
 }
 
-export function buildUserTurn(message: string, diagnosisBlock: string): string {
+export function buildUserTurn(
+  message: string,
+  diagnosisBlock: string,
+  /** Verplichte openingszin bij het hervatten van een lopende diagnose. */
+  openingReminder?: string | null,
+): string {
   return `Vraag van de gebruiker:
 """${message}"""
 
@@ -106,5 +115,5 @@ Antwoord ALTIJD als JSON-object in exact dit formaat:
 {"message": "<je antwoord in het Nederlands>", "action": null}
 of, alleen als een actie zinvol is en je die voorstelt:
 {"message": "<je antwoord>", "action": {"type": "CREATE_MAINTENANCE_RECORD|UPDATE_KILOMETERS|ADD_TUNING_CHANGE|CREATE_REMINDER|OPEN_DIAGNOSIS|SAVE_NOTE", "data": {...}}}
-Als geen actie passend is: "action": null.`;
+Als geen actie passend is: "action": null.${openingReminder ? `\n\n${openingReminder}` : ''}`;
 }

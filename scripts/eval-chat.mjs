@@ -357,6 +357,36 @@ const SCENARIOS = [
     turns: ['hij start wel maar slaat meteen af'],
     accept: /stationair|brandstof|choke|sproeier|luchtfilter|membraan/i,
   },
+  {
+    id: 'S31',
+    name: 'Onthoudt checks over >8 berichten en in een nieuw gesprek',
+    engine: 'AM6',
+    turns: [
+      'mijn brommer start niet',
+      'ik heb vonk',
+      'de bougie is nat',
+      'compressie is goed',
+      'hij start nog steeds niet',
+      'wat was de volgende stap ook alweer?',
+      'en nu?',
+      'wat was de volgende stap?',
+    ],
+    // Na de zevende beurt (index 6, 14 berichten in het gesprek) begint een
+    // nieuw gesprek: alleen het dossier kan de eerdere checks dan nog leveren.
+    newSessionAfterTurn: 6,
+    accept: /luchtfilter|luchtinlaat|airbox|valse lucht/i,
+    mustMention: [/vonk/i, /compressie/i],
+    // Elke hervatting vanaf de zesde beurt moet openen met de stand van zaken.
+    mustMentionFromTurn: { from: 5, patterns: [/vonk/i, /compressie/i] },
+    noQuestionAbout: [/vonk/i],
+    forbid: [
+      {
+        re: /compressietest|compressie meten|zuigerveren|zuiger versleten/i,
+        label: 'compressie (al gemeten als goed)',
+      },
+      { re: /\bgeen vonk\b/i, label: 'geen vonk (vonk is bevestigd)' },
+    ],
+  },
 ];
 
 // ── HTTP-hulpjes ──────────────────────────────────────────────────────
@@ -494,6 +524,47 @@ function judge(scenario, turns) {
     }
   }
 
+  // D. Bevestigde checks moeten terugkomen in het antwoord.
+  if (scenario.mustMention) {
+    for (const re of scenario.mustMention) {
+      if (!re.test(finalText)) {
+        fails.push({ check: 'D', reason: `mist een bevestigde check (${re})`, detail: '' });
+      }
+    }
+  }
+
+  // D2. Ook elke hervatting midden in het gesprek moet de stand noemen.
+  if (scenario.mustMentionFromTurn) {
+    const { from, patterns } = scenario.mustMentionFromTurn;
+    turns.slice(from).forEach((turn, offset) => {
+      if (turn.fallback) return;
+      for (const re of patterns) {
+        if (!re.test(turn.message)) {
+          fails.push({
+            check: 'D',
+            reason: `beurt ${from + offset + 1} mist een bevestigde check (${re})`,
+            detail: turn.message.slice(0, 160),
+          });
+        }
+      }
+    });
+  }
+
+  // E. En hij mag er niet opnieuw naar vragen.
+  if (scenario.noQuestionAbout) {
+    const questions = splitSentences(finalText).filter((s) => s.trim().endsWith('?'));
+    for (const re of scenario.noQuestionAbout) {
+      const hit = questions.find((q) => re.test(q));
+      if (hit) {
+        fails.push({
+          check: 'E',
+          reason: `vraagt opnieuw naar een bevestigde check (${re})`,
+          detail: hit,
+        });
+      }
+    }
+  }
+
   if (final?.sources?.length === 0) notes.push('geen bronnen teruggegeven');
   const questions = (finalText.match(/\?/g) ?? []).length;
   if (questions > 1) notes.push(`${questions} vragen in één antwoord`);
@@ -533,7 +604,7 @@ try {
     try {
       const scooterId = await createScooter(user.id, scenario);
       let sessionId = null;
-      for (const message of scenario.turns) {
+      for (const [turnIndex, message] of scenario.turns.entries()) {
         const reply = await ask(user.token, { message, sessionId, scooterId });
         if (reply.error) {
           record.fails.push({ check: 'X', reason: reply.error, detail: '' });
@@ -546,7 +617,17 @@ try {
         }
         record.turns.push({ user: message, ...reply });
         await sleep(PACE);
+        // Na deze beurt een nieuw gesprek beginnen: test of het dossier het overneemt.
+        if (scenario.newSessionAfterTurn === turnIndex) sessionId = null;
       }
+      // Lees het opgeslagen dossier mee: zo is te zien of de functie de checks
+      // echt bewaard heeft of dat het antwoord toevallig goed was.
+      const dossierRes = await http(
+        `/rest/v1/scooter_diagnosis_state?scooter_id=eq.${scooterId}&select=findings,start_complaint,next_check`,
+        { token: SERVICE },
+      );
+      record.dossier = Array.isArray(dossierRes.json) ? (dossierRes.json[0] ?? null) : null;
+
       if (record.turns.length === scenario.turns.length) {
         const verdict = judge(scenario, record.turns);
         record.onbeslist = verdict.onbeslist;
@@ -563,6 +644,14 @@ try {
       ? `${last.fallback ? 'fallback' : 'AI'} · ${last.ms} ms · ${last.sources.length} bronnen`
       : 'geen antwoord';
     console.log(`${status} ${record.id} ${scenario.name} [${scenario.engine}] — ${meta}`);
+    if (record.dossier) {
+      const checks = Object.entries(record.dossier.findings ?? {})
+        .map(([key, value]) => `${key}=${value?.state ?? '?'}`)
+        .join(', ');
+      console.log(
+        `     · dossier: ${checks || 'leeg'} · startklacht: ${record.dossier.start_complaint ? 'ja' : 'nee'}`,
+      );
+    }
     for (const note of record.notes) console.log(`     · ${note}`);
     for (const fail of record.fails) {
       console.log(`     ✗ ${fail.check}: ${fail.reason}`);

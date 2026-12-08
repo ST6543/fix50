@@ -39,6 +39,13 @@ const STATE_LABEL: Record<CheckState, string> = {
   afwezig: 'afwezig / niet in orde',
 };
 
+/** Korte vorm voor de verplichte beginsamenvatting. */
+const SUMMARY_STATE: Record<CheckState, string> = {
+  aanwezig: 'is bevestigd',
+  zwak: 'is twijfelachtig',
+  afwezig: 'is niet in orde',
+};
+
 function vonkState(t: string): CheckState | null {
   if (/\b(geen|niet\s+echt\s+een)\s+(vonk|vonken)\b/.test(t)) return 'afwezig';
   if (/\bvonkt\s+(niet|nauwelijks|niet\s+goed)\b/.test(t)) return 'afwezig';
@@ -118,6 +125,89 @@ const LABEL: Record<FindingKey, string> = {
   compressie: 'Compressie',
   startmotor: 'Startmotor draait rond',
 };
+
+/** Canonieke volgorde: houdt prompt en opgeslagen dossier stabiel. */
+export const FINDING_ORDER: FindingKey[] = [
+  'vonk',
+  'brandstof_tank',
+  'brandstof_cilinder',
+  'compressie',
+  'startmotor',
+];
+
+/** Eén bevestigde check zoals hij in het scooter-dossier staat. */
+export interface StoredFinding {
+  state: CheckState;
+  /** Wanneer deze stand voor het eerst bevestigd is (ISO-datum). */
+  at: string;
+}
+
+/** Het opgeslagen dossier: alleen bekende sleutels, geen vrije JSON. */
+export type StoredFindings = Partial<Record<FindingKey, StoredFinding>>;
+
+export function makeFinding(key: FindingKey, state: CheckState): Finding {
+  return { key, label: LABEL[key], state, meaning: MEANING[key][state] };
+}
+
+/** Zet opgeslagen JSON om naar findings; onbekende sleutels en staten vallen weg. */
+export function findingsFromStored(stored: unknown): Finding[] {
+  if (!stored || typeof stored !== 'object') return [];
+  const out: Finding[] = [];
+  for (const key of FINDING_ORDER) {
+    const entry = (stored as Record<string, unknown>)[key];
+    if (!entry || typeof entry !== 'object') continue;
+    const state = (entry as { state?: unknown }).state;
+    if (state !== 'aanwezig' && state !== 'zwak' && state !== 'afwezig') continue;
+    out.push(makeFinding(key, state));
+  }
+  return out;
+}
+
+/**
+ * Dossier + dit gesprek: wat de gebruiker nu zegt wint, de volgorde blijft
+ * canoniek zodat prompt en antwoord niet per beurt van vorm veranderen.
+ */
+export function mergeFindings(persisted: Finding[], current: Finding[]): Finding[] {
+  const byKey = new Map<FindingKey, Finding>();
+  for (const f of persisted) byKey.set(f.key, f);
+  for (const f of current) byKey.set(f.key, f);
+  return FINDING_ORDER.filter((key) => byKey.has(key)).map((key) => byKey.get(key)!);
+}
+
+/** Alleen de checks uit het dossier die in dit gesprek niet genoemd zijn. */
+export function carriedOverFindings(persisted: Finding[], current: Finding[]): Finding[] {
+  const mentioned = new Set(current.map((f) => f.key));
+  return persisted.filter((f) => !mentioned.has(f.key));
+}
+
+/**
+ * Bewaart de checks met het moment waarop ze bevestigd zijn. Blijft de stand
+ * gelijk, dan blijft het oude tijdstip staan; verandert hij, dan is het nu.
+ */
+export function findingsToStored(
+  findings: Finding[],
+  previous: StoredFindings,
+  nowIso: string,
+): StoredFindings {
+  const out: StoredFindings = {};
+  for (const f of findings) {
+    const prev = previous[f.key];
+    out[f.key] = { state: f.state, at: prev && prev.state === f.state ? prev.at : nowIso };
+  }
+  return out;
+}
+
+/**
+ * Vervolgvraag zonder nieuwe klacht ("en nu?", "wat was de volgende stap?"):
+ * het dossier mag dan meepraten, ook in een nieuw gesprek.
+ */
+export function isDiagnosisFollowUp(texts: string[]): boolean {
+  return texts.some((raw) =>
+    /\b(en nu|wat nu|volgende (stap|check)|wat was|verder|nog steeds|helpt niet|werkte niet|al geprobeerd)\b/i.test(
+      (raw ?? '').toLowerCase(),
+    ),
+  );
+}
 
 /**
  * Leest de checks uit de gebruikersberichten (oudste eerst). De laatste
@@ -249,13 +339,20 @@ export function formatFindingsForPrompt(
   findings: Finding[],
   removed: { problem: string; reason: string }[] = [],
   nextCheck: string | null = null,
+  /** Checks die uit een eerder gesprek komen (dossier), niet uit deze beurt. */
+  carriedKeys: FindingKey[] = [],
 ): string {
   if (findings.length === 0 && removed.length === 0 && !nextCheck) return '';
+  const carried = new Set(carriedKeys);
   const lines: string[] = [];
   if (findings.length > 0) {
     lines.push('VASTGESTELDE CHECKS (de gebruiker noemde dit zelf — dit is je startpunt):');
     for (const f of findings) {
-      lines.push(`- ${f.label}: ${STATE_LABEL[f.state]} — ${f.meaning}`);
+      lines.push(
+        `- ${f.label}: ${STATE_LABEL[f.state]} — ${f.meaning}${
+          carried.has(f.key) ? ' (uit een eerder gesprek over deze scooter)' : ''
+        }`,
+      );
     }
   } else {
     lines.push('VASTGESTELDE CHECKS: geen — de gebruiker heeft nog niets gecontroleerd.');
@@ -268,6 +365,19 @@ export function formatFindingsForPrompt(
   if (nextCheck) {
     lines.push('');
     lines.push(`VOLGENDE CHECK (gebruik dit als je ene vraag): ${nextCheck}`);
+  }
+  // Bij een dossier is de eerste zin geen vrije keuze: de gebruiker moet meteen
+  // zien wat er al bekend is. De inhoud komt uit de checks, niet uit het model.
+  if (carried.size > 0 && findings.length > 0) {
+    const summary = findings
+      .map((f) => `${f.label.toLowerCase()} ${SUMMARY_STATE[f.state]}`)
+      .join(', ');
+    lines.push('');
+    lines.push(
+      `BEGINSAMENVATTING (verplicht: je eerste zin gaat hierover, in je eigen woorden): ${summary}${
+        nextCheck ? '; de check hieronder staat nog open.' : '.'
+      }`,
+    );
   }
   return lines.join('\n');
 }

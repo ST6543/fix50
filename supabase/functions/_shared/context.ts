@@ -3,6 +3,7 @@
  * Database eerst: alleen relevante FIX50-records gaan naar het AI-model.
  */
 import type { DiagnosisContext } from './schemas.ts';
+import type { StoredFindings } from './findings.ts';
 
 export interface SearchedDiagnosis {
   id: string;
@@ -297,4 +298,69 @@ export async function getRecentMessages(
       role: m.role,
       content: m.message,
     }));
+}
+
+/** Het diagnose-dossier van één scooter (checks over gesprekken heen). */
+export interface ScooterDossier {
+  findings: StoredFindings;
+  /** Speelde er ooit een startklacht op deze scooter? Bepaalt de checkvolgorde. */
+  startComplaint: boolean;
+  /** De check die nog openstaat, als tekst klaar voor de prompt. */
+  nextCheck: string | null;
+  updatedAt: string | null;
+}
+
+/**
+ * Leest het dossier. Ontbreekt het (of is de tabel nog niet gemigreerd), dan
+ * geeft de chat gewoon door met alleen het huidige gesprek.
+ */
+export async function getScooterDossier(
+  serviceClient: { from: Function },
+  userId: string,
+  scooterId: string,
+): Promise<ScooterDossier | null> {
+  const { data, error } = await serviceClient
+    .from('scooter_diagnosis_state')
+    .select('findings, start_complaint, next_check, updated_at')
+    .eq('scooter_id', scooterId)
+    .eq('user_id', userId)
+    .maybeSingle();
+  if (error) {
+    console.error('dossier lezen mislukt:', error.message);
+    return null;
+  }
+  if (!data) return null;
+  const row = data as {
+    findings?: unknown;
+    start_complaint?: boolean;
+    next_check?: string | null;
+    updated_at?: string | null;
+  };
+  return {
+    findings: (row.findings ?? {}) as StoredFindings,
+    startComplaint: Boolean(row.start_complaint),
+    nextCheck: row.next_check ?? null,
+    updatedAt: row.updated_at ?? null,
+  };
+}
+
+/** Schrijft het dossier bij; een fout mag het antwoord nooit blokkeren. */
+export async function saveScooterDossier(
+  serviceClient: { from: Function },
+  userId: string,
+  scooterId: string,
+  dossier: ScooterDossier,
+): Promise<void> {
+  const { error } = await serviceClient.from('scooter_diagnosis_state').upsert(
+    {
+      scooter_id: scooterId,
+      user_id: userId,
+      findings: dossier.findings,
+      start_complaint: dossier.startComplaint,
+      next_check: dossier.nextCheck,
+      updated_at: new Date().toISOString(),
+    },
+    { onConflict: 'scooter_id' },
+  );
+  if (error) console.error('dossier opslaan mislukt:', error.message);
 }

@@ -11,9 +11,14 @@ import { callAi } from '../_shared/ai.ts';
 import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
 import {
+  carriedOverFindings,
   extractFindings,
   filterRuledOut,
+  findingsFromStored,
+  findingsToStored,
   hasStartComplaint,
+  isDiagnosisFollowUp,
+  mergeFindings,
   nextCheckHint,
   type Finding,
 } from '../_shared/findings.ts';
@@ -23,6 +28,8 @@ import {
   getTuningContext,
   getRecentMessages,
   getScooterContext,
+  getScooterDossier,
+  saveScooterDossier,
   searchWithFallback,
   type SearchedDiagnosis,
 } from '../_shared/context.ts';
@@ -97,6 +104,10 @@ Deno.serve(async (req: Request) => {
     if (!scooter) return errorJson('Scooter niet gevonden', 403, 'forbidden');
   }
 
+  // Het dossier van deze scooter gaat boven de gespreksgeschiedenis: een check
+  // die twee gesprekken geleden bevestigd is, blijft geldig.
+  const dossier = scooter ? await getScooterDossier(admin as never, userId, scooter.id) : null;
+
   // 5) Sessie beheren (title afgeleid van eerste bericht)
   let sessionId = session_id ?? null;
   if (sessionId) {
@@ -145,12 +156,44 @@ Deno.serve(async (req: Request) => {
   // de database niets weet van "vonk is er, benzine zit erin, hij start niet".
   const userTexts = [...previousUserTexts];
   if (userTexts[userTexts.length - 1]?.trim() !== message.trim()) userTexts.push(message);
-  const findings = extractFindings(userTexts);
-  const { kept, removed } = filterRuledOut(diagnosisRows, findings);
+  const conversationFindings = extractFindings(userTexts);
+  const persistedFindings = findingsFromStored(dossier?.findings ?? {});
+  // Dossier + dit gesprek: wat de gebruiker nu zegt wint van wat er eerder is
+  // vastgesteld, maar een check uit een ouder gesprek verdwijnt niet meer.
+  const findings = mergeFindings(persistedFindings, conversationFindings);
+  const carriedOver = carriedOverFindings(persistedFindings, conversationFindings);
+  const startComplaint = hasStartComplaint(userTexts) || Boolean(dossier?.startComplaint);
+  // Een oud dossier mag alleen meepraten als het nog over die diagnose gaat;
+  // anders vervuilt een startklacht een vraag over bijvoorbeeld rolletjes.
+  const diagnosisActive =
+    startComplaint || conversationFindings.length > 0 || isDiagnosisFollowUp([message]);
+  const promptFindings = diagnosisActive ? findings : conversationFindings;
+  const { kept, removed } = filterRuledOut(diagnosisRows, promptFindings);
   // Als elke rij afvalt (bijv. alleen vonk-records gevonden), houd de zoektreffers
   // als vangnet: een lege lijst maakt de AI pas echt blind.
   const relevantRows = kept.length > 0 ? kept : diagnosisRows;
-  const nextCheck = nextCheckHint(findings, { startComplaint: hasStartComplaint(userTexts) });
+  const nextCheck =
+    diagnosisActive && startComplaint ? nextCheckHint(findings, { startComplaint: true }) : null;
+  // Hervat de gebruiker een lopende diagnose ("en nu?", "wat was de volgende
+  // stap?"), dan moet het antwoord openen met de stand van zaken. De promptregel
+  // alleen bleek te vrijblijvend; deze herinnering staat in de laatste beurt.
+  const resuming = isDiagnosisFollowUp([message]) && findings.length > 0;
+  const openingReminder =
+    carriedOver.length > 0 || resuming
+      ? 'VERPLICHT: begin je antwoord met één zin die samenvat wat al bevestigd is (noem de bevestigde checks bij naam) en welke check nog openstaat. Ga daarna pas in op de vraag.'
+      : null;
+
+  // Dossier bijwerken vóór de AI-call: de checks zijn al feiten, ook als het
+  // antwoord straks mislukt of de provider weigert.
+  if (scooter) {
+    const nowIso = new Date().toISOString();
+    await saveScooterDossier(admin as never, userId, scooter.id, {
+      findings: findingsToStored(findings, dossier?.findings ?? {}, nowIso),
+      startComplaint,
+      nextCheck: nextCheck ?? dossier?.nextCheck ?? null,
+      updatedAt: nowIso,
+    });
+  }
 
   const diagnosisBlock = formatDiagnosisForPrompt(relevantRows);
 
@@ -168,13 +211,14 @@ Deno.serve(async (req: Request) => {
         maintenance,
         tuningContext,
         blockContext: buildBlockContext(scooter),
-        findings,
+        findings: promptFindings,
         ruledOut: removed,
         nextCheck,
+        carriedKeys: diagnosisActive ? carriedOver.map((f) => f.key) : [],
       }),
     },
     ...history.map((m) => ({ role: m.role, content: m.content })),
-    { role: 'user' as const, content: buildUserTurn(message, diagnosisBlock) },
+    { role: 'user' as const, content: buildUserTurn(message, diagnosisBlock, openingReminder) },
   ];
 
   const ai = await callAi(turns);
