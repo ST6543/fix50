@@ -5,7 +5,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { RouteProp, useNavigation, useRoute } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
 
-import { Button, IconTile } from '@/components/ui';
+import { Button, Chip, IconTile } from '@/components/ui';
 import { MotoIcon, SendIcon } from '@/components/icons';
 import { FadeInView, PressableScale, TypingIndicator } from '@/components/motion';
 import { useAuth } from '@/hooks/useAuth';
@@ -16,7 +16,7 @@ import * as maintenanceService from '@/services/maintenance';
 import * as scootersService from '@/services/scooters';
 import * as tuningService from '@/services/tuning';
 import { colors, fonts, radii, spacing } from '@/theme';
-import type { ChatMessage, UUID } from '@/types';
+import type { ChatCheckOption, ChatMessage, ChatSource, UUID } from '@/types';
 import { showAlert } from '@/lib/alert';
 
 type RouteParams = {
@@ -93,7 +93,11 @@ export default function ChatDetailScreen() {
             chat_session_id: reply.session_id,
             role: 'assistant',
             message: reply.message,
-            metadata: { sources: reply.sources, fallback: reply.fallback },
+            metadata: {
+              sources: reply.sources,
+              fallback: reply.fallback,
+              options: reply.options ?? [],
+            },
             created_at: new Date().toISOString(),
           },
         ]);
@@ -184,8 +188,17 @@ export default function ChatDetailScreen() {
     }
   }
 
-  function renderMessage({ item }: { item: ChatMessage }) {
+  function renderMessage({ item, index }: { item: ChatMessage; index: number }) {
     const isUser = item.role === 'user';
+    const meta = item.metadata as
+      | { sources?: ChatSource[]; options?: ChatCheckOption[] }
+      | null;
+    const sources = Array.isArray(meta?.sources) ? meta.sources : [];
+    const options = Array.isArray(meta?.options) ? meta.options : [];
+    // Alleen onder het laatste antwoord: oude knoppen zouden een verouderde
+    // check opnieuw versturen.
+    const showOptions = !isUser && index === messages.length - 1 && options.length > 0 && !busy;
+
     return (
       <FadeInView style={[styles.msgRow, isUser && { justifyContent: 'flex-end' }]}>
         {!isUser ? (
@@ -203,6 +216,28 @@ export default function ChatDetailScreen() {
             <Text style={styles.msgTime}>{formatTime(item.created_at)}</Text>
           </View>
           <Text style={isUser ? styles.userText : styles.botText}>{item.message}</Text>
+
+          {!isUser && sources.length > 0 ? (
+            <View style={styles.sourcesBlock}>
+              <Text style={styles.sourcesLabel}>FIX50-BRONNEN</Text>
+              <Text style={styles.sourcesText}>
+                {sources.slice(0, 3).map((s) => s.problem).join(' · ')}
+                {sources.length > 3 ? ` +${sources.length - 3}` : ''}
+              </Text>
+            </View>
+          ) : null}
+
+          {showOptions ? (
+            <View style={styles.replyChips}>
+              {options.map((option) => (
+                <Chip
+                  key={option.label}
+                  label={option.label}
+                  onPress={() => void send(option.message)}
+                />
+              ))}
+            </View>
+          ) : null}
         </View>
       </FadeInView>
     );
@@ -322,6 +357,27 @@ const styles = StyleSheet.create({
   msgTime: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 12 },
   userText: { color: colors.text, fontFamily: fonts.bodyMedium, fontSize: 14.5, lineHeight: 20, fontWeight: '500' },
   botText: { color: colors.text, fontFamily: fonts.body, fontSize: 14.5, lineHeight: 20 },
+  sourcesBlock: {
+    marginTop: spacing.s,
+    paddingTop: spacing.s,
+    borderTopWidth: 1,
+    borderTopColor: colors.borderSoft,
+  },
+  sourcesLabel: {
+    color: colors.textSubtle,
+    fontFamily: fonts.display,
+    fontSize: 10.5,
+    fontWeight: '700',
+    letterSpacing: 1,
+  },
+  sourcesText: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12,
+    lineHeight: 16,
+    marginTop: 2,
+  },
+  replyChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s, marginTop: spacing.m },
   typingRow: { paddingHorizontal: spacing.l, paddingBottom: spacing.s },
   avatarBot: { marginRight: spacing.s, alignSelf: 'flex-start', marginTop: 2 },
   avatarUser: {

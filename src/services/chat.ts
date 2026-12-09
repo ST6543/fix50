@@ -2,7 +2,7 @@
 import { AppError, query } from './api';
 import { supabase } from '@/lib/supabase';
 import { env } from '@/lib/env';
-import type { ChatMessage, ChatSession, UUID } from '@/types';
+import type { ChatCheckOption, ChatMessage, ChatSession, UUID } from '@/types';
 
 export interface ChatActionProposal {
   type: 'CREATE_MAINTENANCE_RECORD' | 'UPDATE_KILOMETERS' | 'ADD_TUNING_CHANGE' | 'CREATE_REMINDER' | 'OPEN_DIAGNOSIS' | 'SAVE_NOTE';
@@ -15,6 +15,8 @@ export interface ChatReply {
   action: ChatActionProposal | null;
   fallback: boolean;
   sources: { id: UUID; category: string; problem: string; score: number }[];
+  /** Tikbare antwoorden op de voorgeschreven check; leeg als er geen check is. */
+  options?: ChatCheckOption[];
 }
 
 export async function sendChatMessage(args: {

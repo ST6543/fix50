@@ -104,6 +104,20 @@ export interface ChatMessage {
   created_at: string;
 }
 
+/** Een FIX50-record dat het antwoord gebruikte (uit de Edge Function). */
+export interface ChatSource {
+  id: UUID;
+  category: string;
+  problem: string;
+  score: number;
+}
+
+/** Tikbaar antwoord op de voorgeschreven volgende check. */
+export interface ChatCheckOption {
+  label: string;
+  message: string;
+}
+
 export type MaintenanceStatus = 'gepland' | 'te laat' | 'voltooid' | 'overgeslagen';
 
 export interface MaintenanceItem {

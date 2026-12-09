@@ -299,6 +299,56 @@ export function filterRuledOut<T extends { problem: string }>(
   return { kept, removed };
 }
 
+/** De stap in de FIX50-keten die nu hoort; één bron voor hint én knoppen. */
+export type NextCheckKind =
+  | 'fuel_tank'
+  | 'start_circuit'
+  | 'fuel_supply'
+  | 'ignition'
+  | 'spark_quality'
+  | 'plug_wet'
+  | 'compression'
+  | 'air_intake'
+  | 'none';
+
+/** Bepaalt de volgende check in de volgorde brandstof → vonk → compressie. */
+export function nextCheckKind(
+  findings: Finding[],
+  opts: { startComplaint: boolean },
+): NextCheckKind {
+  if (!opts.startComplaint) return 'none';
+  const state = (key: FindingKey) => findings.find((f) => f.key === key)?.state;
+
+  if (state('brandstof_tank') === 'afwezig') return 'fuel_tank';
+  if (state('startmotor') === 'afwezig') return 'start_circuit';
+  if (state('brandstof_cilinder') === 'afwezig') return 'fuel_supply';
+  if (state('vonk') === 'afwezig') return 'ignition';
+  if (state('vonk') === 'zwak') return 'spark_quality';
+  if (state('brandstof_cilinder') !== 'aanwezig') return 'plug_wet';
+  if (state('compressie') !== 'aanwezig') return 'compression';
+  return 'air_intake';
+}
+
+const NEXT_CHECK_HINT: Record<NextCheckKind, string | null> = {
+  fuel_tank:
+    'Vul eerst brandstof bij en probeer opnieuw (FIX50-volgorde: brandstof → vonk → compressie).',
+  start_circuit:
+    'Controleer eerst het startcircuit: accu, startrelais en startknop (FIX50-records onder Startsysteem).',
+  fuel_supply:
+    'Zoek in de brandstoftoevoer: brandstoffilter, slang/kraantje en vlotter (FIX50-records onder Brandstof).',
+  ignition:
+    'Zoek in de ontsteking: bougie, bougiedop, kabel en CDI/ontstekingsspoel (FIX50-records onder Ontsteking).',
+  spark_quality:
+    'Controleer eerst bougie en bougiedop: een zwakke vonk is nog niet uitgesloten.',
+  plug_wet:
+    'Vraag of de bougie nat of droog is na een startpoging: nat = brandstof komt aan, droog = brandstoftoevoer.',
+  compression:
+    'Stel een compressietest voor (FIX50-record "Zuigerveren versleten" noemt deze meting): vonk en brandstof zijn er al.',
+  air_intake:
+    'Vonk, brandstof en compressie zijn gecontroleerd; kijk naar de luchtinlaat (FIX50-records onder Luchtinlaat).',
+  none: null,
+};
+
 /**
  * De ene check die logisch volgt, in de FIX50-volgorde brandstof → vonk →
  * compressie. Geeft null als het geen startklacht is of als alles al bekend is.
@@ -307,31 +357,76 @@ export function nextCheckHint(
   findings: Finding[],
   opts: { startComplaint: boolean },
 ): string | null {
-  if (!opts.startComplaint) return null;
-  const state = (key: FindingKey) => findings.find((f) => f.key === key)?.state;
+  return NEXT_CHECK_HINT[nextCheckKind(findings, opts)];
+}
 
-  if (state('brandstof_tank') === 'afwezig') {
-    return 'Vul eerst brandstof bij en probeer opnieuw (FIX50-volgorde: brandstof → vonk → compressie).';
-  }
-  if (state('startmotor') === 'afwezig') {
-    return 'Controleer eerst het startcircuit: accu, startrelais en startknop (FIX50-records onder Startsysteem).';
-  }
-  if (state('brandstof_cilinder') === 'afwezig') {
-    return 'Zoek in de brandstoftoevoer: brandstoffilter, slang/kraantje en vlotter (FIX50-records onder Brandstof).';
-  }
-  if (state('vonk') === 'afwezig') {
-    return 'Zoek in de ontsteking: bougie, bougiedop, kabel en CDI/ontstekingsspoel (FIX50-records onder Ontsteking).';
-  }
-  if (state('vonk') === 'zwak') {
-    return 'Controleer eerst bougie en bougiedop: een zwakke vonk is nog niet uitgesloten.';
-  }
-  if (state('brandstof_cilinder') !== 'aanwezig') {
-    return 'Vraag of de bougie nat of droog is na een startpoging: nat = brandstof komt aan, droog = brandstoftoevoer.';
-  }
-  if (state('compressie') !== 'aanwezig') {
-    return 'Stel een compressietest voor (FIX50-record "Zuigerveren versleten" noemt deze meting): vonk en brandstof zijn er al.';
-  }
-  return 'Vonk, brandstof en compressie zijn gecontroleerd; kijk naar de luchtinlaat (FIX50-records onder Luchtinlaat).';
+/** Een tikbare knop: label op het scherm, message is wat er verstuurd wordt. */
+export interface CheckOption {
+  label: string;
+  message: string;
+}
+
+/**
+ * Antwoorden die de gebruiker met één tik kan geven. De message-tekst is zo
+ * gekozen dat extractFindings hem herkent, zodat de check ook echt wordt
+ * vastgelegd in plaats van alleen als losse tekst in het gesprek te staan.
+ */
+const NEXT_CHECK_OPTIONS: Record<NextCheckKind, CheckOption[]> = {
+  fuel_tank: [
+    { label: 'Tank is leeg', message: 'De tank is leeg.' },
+    { label: 'Er zit benzine in', message: 'Er zit benzine in de tank.' },
+  ],
+  start_circuit: [
+    { label: 'Startmotor draait rond', message: 'De startmotor draait rond.' },
+    { label: 'Startmotor draait niet', message: 'De startmotor draait niet.' },
+  ],
+  fuel_supply: [
+    {
+      label: 'Filter en slang zijn schoon',
+      message: 'Het brandstoffilter en de slang zien er schoon uit.',
+    },
+    {
+      label: 'Ik zie een knik of verstopping',
+      message: 'Ik zie een knik of verstopping in de brandstoftoevoer.',
+    },
+  ],
+  ignition: [
+    {
+      label: 'Bougiedop en kabel zijn heel',
+      message: 'De bougiedop en bougiekabel zien er heel uit.',
+    },
+    {
+      label: 'Bougiedop of kabel is beschadigd',
+      message: 'De bougiedop of bougiekabel is beschadigd.',
+    },
+  ],
+  spark_quality: [
+    {
+      label: 'Nieuwe bougie geprobeerd',
+      message: 'Ik heb een nieuwe bougie geprobeerd, de vonk is nog zwak.',
+    },
+    { label: 'Bougiedop ziet er slecht uit', message: 'De bougiedop ziet er slecht uit.' },
+  ],
+  plug_wet: [
+    { label: 'Bougie is nat', message: 'De bougie is nat.' },
+    { label: 'Bougie is droog', message: 'De bougie is droog.' },
+  ],
+  compression: [
+    { label: 'Compressie is goed', message: 'De compressie is goed.' },
+    { label: 'Compressie is laag', message: 'De compressie is laag.' },
+  ],
+  air_intake: [
+    { label: 'Luchtfilter is schoon', message: 'Het luchtfilter is schoon.' },
+    { label: 'Luchtfilter is vies of nat', message: 'Het luchtfilter is vies of nat.' },
+  ],
+  none: [],
+};
+
+export function nextCheckOptions(
+  findings: Finding[],
+  opts: { startComplaint: boolean },
+): CheckOption[] {
+  return NEXT_CHECK_OPTIONS[nextCheckKind(findings, opts)];
 }
 
 /** Leesbare sectie voor de systeemprompt (leeg = geen checks genoemd). */

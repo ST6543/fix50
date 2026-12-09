@@ -11,6 +11,7 @@ import {
   formatFindingsForPrompt,
   isDiagnosisFollowUp,
   mergeFindings,
+  nextCheckOptions,
   type StoredFindings,
 } from '../supabase/functions/_shared/findings';
 import { buildSystemPrompt } from '../supabase/functions/_shared/prompt';
@@ -131,6 +132,63 @@ describe('isDiagnosisFollowUp', () => {
 
   test('een nieuwe, losse vraag is geen vervolg', () => {
     expect(isDiagnosisFollowUp(['welke rolletjes moet ik nemen?'])).toBe(false);
+  });
+});
+
+describe('nextCheckOptions', () => {
+  test('bougie nat/droog als de brandstofstand nog onbekend is', () => {
+    const findings = extractFindings(['ik heb vonk en er zit benzine in de tank']);
+    const options = nextCheckOptions(findings, { startComplaint: true });
+    expect(options.map((o) => o.label)).toEqual(['Bougie is nat', 'Bougie is droog']);
+  });
+
+  test('de knoptekst wordt door de checks-laag herkend', () => {
+    const findings = extractFindings(['ik heb vonk en er zit benzine in de tank']);
+    const [nat, droog] = nextCheckOptions(findings, { startComplaint: true });
+    expect(
+      extractFindings([nat!.message]).find((f) => f.key === 'brandstof_cilinder')?.state,
+    ).toBe('aanwezig');
+    expect(
+      extractFindings([droog!.message]).find((f) => f.key === 'brandstof_cilinder')?.state,
+    ).toBe('afwezig');
+  });
+
+  test('compressie-opties zodra vonk en brandstof bekend zijn', () => {
+    const findings = extractFindings(['ik heb vonk', 'de bougie is nat']);
+    expect(nextCheckOptions(findings, { startComplaint: true }).map((o) => o.label)).toEqual([
+      'Compressie is goed',
+      'Compressie is laag',
+    ]);
+  });
+
+  test('startcircuit-opties als de startmotor niet draait', () => {
+    const findings = extractFindings(['de startmotor draait niet']);
+    expect(nextCheckOptions(findings, { startComplaint: true }).map((o) => o.label)).toEqual([
+      'Startmotor draait rond',
+      'Startmotor draait niet',
+    ]);
+  });
+
+  test('elke tikbare tekst legt ook echt een check vast', () => {
+    const cases: { findings: string[]; key: 'vonk' | 'brandstof_tank' | 'compressie' | 'startmotor' | 'brandstof_cilinder' }[] = [
+      { findings: ['de tank is leeg'], key: 'brandstof_tank' },
+      { findings: ['de startmotor draait niet'], key: 'startmotor' },
+      // Bij "ik heb vonk" is de volgende vraag nat/droog, dus die knoppen
+      // moeten de brandstof-in-de-cilinder-check vastleggen.
+      { findings: ['ik heb vonk'], key: 'brandstof_cilinder' },
+      { findings: ['ik heb vonk', 'de bougie is nat'], key: 'compressie' },
+    ];
+    for (const c of cases) {
+      for (const option of nextCheckOptions(extractFindings(c.findings), { startComplaint: true })) {
+        expect(extractFindings([option.message]).some((f) => f.key === c.key)).toBe(true);
+      }
+    }
+  });
+
+  test('zonder startklacht zijn er geen knoppen', () => {
+    expect(nextCheckOptions(extractFindings(['hij trekt slecht']), { startComplaint: false })).toEqual(
+      [],
+    );
   });
 });
 

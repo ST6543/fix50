@@ -10,6 +10,7 @@ import { aiResponseSchema, chatRequestSchema, type AiResponse } from '../_shared
 import { callAi } from '../_shared/ai.ts';
 import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
+import { buildCalculatorBlock } from '../_shared/toolbox.ts';
 import {
   carriedOverFindings,
   extractFindings,
@@ -20,6 +21,7 @@ import {
   isDiagnosisFollowUp,
   mergeFindings,
   nextCheckHint,
+  nextCheckOptions,
   type Finding,
 } from '../_shared/findings.ts';
 import {
@@ -148,6 +150,43 @@ Deno.serve(async (req: Request) => {
     : { recent: [], openReminders: [] };
   const tuningContext = scooter ? await getTuningContext(admin as never, scooter.id) : [];
 
+  // Rekenaars: echte getallen uit de setup, de tankbeurten en de laatste meting.
+  const fuelLogs = scooter
+    ? ((
+        await admin
+          .from('fuel_logs')
+          .select('liters, odometer_km, filled_at')
+          .eq('scooter_id', scooter.id)
+          .order('filled_at', { ascending: false })
+          .limit(20)
+      ).data ?? [])
+    : [];
+  const latestRun = scooter
+    ? ((
+        await admin
+          .from('performance_runs')
+          .select('max_speed_kmh, t0_50_s, gps_quality, started_at')
+          .eq('scooter_id', scooter.id)
+          .not('max_speed_kmh', 'is', null)
+          .order('started_at', { ascending: false })
+          .limit(1)
+          .maybeSingle()
+      ).data ?? null)
+    : null;
+  const calculators = scooter
+    ? buildCalculatorBlock({
+        scooter,
+        setup: scooter.setup,
+        fuelLogs: fuelLogs as { liters: number; odometer_km: number; filled_at: string }[],
+        latestRun: latestRun as {
+          max_speed_kmh: number | null;
+          t0_50_s: number | null;
+          gps_quality: string;
+          started_at: string;
+        } | null,
+      })
+    : { block: '', lines: [] };
+
   // Gebruikersbericht opslaan vóór de AI-call (ook bij timeout zit het gesprek vast in de geschiedenis).
   await admin.from('chat_messages').insert({ chat_session_id: sessionId, role: 'user', message });
 
@@ -174,6 +213,9 @@ Deno.serve(async (req: Request) => {
   const relevantRows = kept.length > 0 ? kept : diagnosisRows;
   const nextCheck =
     diagnosisActive && startComplaint ? nextCheckHint(findings, { startComplaint: true }) : null;
+  // Tikbare antwoorden voor de voorgeschreven check; leeg als er geen check is.
+  const options =
+    diagnosisActive && startComplaint ? nextCheckOptions(findings, { startComplaint: true }) : [];
   // Hervat de gebruiker een lopende diagnose ("en nu?", "wat was de volgende
   // stap?"), dan moet het antwoord openen met de stand van zaken. De promptregel
   // alleen bleek te vrijblijvend; deze herinnering staat in de laatste beurt.
@@ -197,6 +239,17 @@ Deno.serve(async (req: Request) => {
 
   const diagnosisBlock = formatDiagnosisForPrompt(relevantRows);
 
+  // Vraagt de gebruiker naar de setup of een berekening, dan moet het antwoord
+  // de getallen uit REKENTOOLS noemen in plaats van terug te vragen wat er al staat.
+  const calcQuestion =
+    /sproeier|stationair|naald|clip|carburateur|vertanding|tandwiel|verbruik|liter|kilometerstand|km[\s-]?per[\s-]?week|afstelling|setup|topsnelheid/i.test(
+      message,
+    );
+  const calcReminder =
+    calcQuestion && calculators.lines.length > 0
+      ? 'De vraag gaat over de setup of een berekening. Gebruik de getallen uit REKENTOOLS letterlijk in je antwoord en stel geen vraag over invoer die daar al staat.'
+      : null;
+
   // 7) AI redeneerlaag
   let assistantMessage: string | null = null;
   let action: AiResponse['action'] = null;
@@ -215,10 +268,11 @@ Deno.serve(async (req: Request) => {
         ruledOut: removed,
         nextCheck,
         carriedKeys: diagnosisActive ? carriedOver.map((f) => f.key) : [],
+        calculatorBlock: calculators.block || null,
       }),
     },
     ...history.map((m) => ({ role: m.role, content: m.content })),
-    { role: 'user' as const, content: buildUserTurn(message, diagnosisBlock, openingReminder) },
+    { role: 'user' as const, content: buildUserTurn(message, diagnosisBlock, openingReminder, calcReminder) },
   ];
 
   const ai = await callAi(turns);
@@ -268,6 +322,8 @@ Deno.serve(async (req: Request) => {
     metadata: {
       diagnosis_ids: relevantRows.slice(0, 8).map((r) => r.id),
       action_proposed: action ?? null,
+      options,
+      calculations: calculators.lines,
       fallback: usedFallback,
       // Alleen de foutcode van de AI-call (geen key, geen gebruikersdata).
       ai_error: usedFallback ? (ai.error ?? 'schema') : null,
@@ -283,6 +339,8 @@ Deno.serve(async (req: Request) => {
     message: assistantMessage,
     action: action,
     fallback: usedFallback,
+    options,
+    calculations: calculators.lines,
     sources: relevantRows.slice(0, 5).map((r: SearchedDiagnosis) => ({
       id: r.id,
       category: r.category,

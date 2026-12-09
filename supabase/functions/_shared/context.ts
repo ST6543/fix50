@@ -29,6 +29,10 @@ export interface ScooterContext {
   engine_type: string | null;
   fuel_system: string | null;
   current_km: number;
+  /** Gemiddeld km per week; null = niet ingesteld (geen km-schatting). */
+  avg_km_per_week: number | null;
+  /** Moment van de laatste kilometerstand-update; ankerpunt voor de schatting. */
+  updated_at: string;
   setup: Record<string, unknown> | null;
 }
 
@@ -182,16 +186,31 @@ export async function getScooterContext(
 ): Promise<ScooterContext | null> {
   const { data } = await serviceClient
     .from('scooters')
-    .select('id, user_id, name, brand, model, year, engine_type, fuel_system, current_km, scooter_setups(*)')
+    .select(
+      'id, user_id, name, brand, model, year, engine_type, fuel_system, current_km, avg_km_per_week, updated_at, scooter_setups(*)',
+    )
     .eq('id', scooterId)
     .eq('user_id', userId)
     .maybeSingle();
   if (!data) return null;
-  const { scooter_setups, ...scooter } = data as Record<string, unknown> & { scooter_setups: unknown[] };
+  const { scooter_setups, ...scooter } = data as Record<string, unknown> & { scooter_setups: unknown };
   return {
     ...(scooter as unknown as ScooterContext),
-    setup: ((scooter_setups as Record<string, unknown>[] | null)?.[0]) ?? null,
+    setup: firstSetupRow(scooter_setups),
   };
+}
+
+/**
+ * PostgREST geeft een 1-op-1-relatie (unieke scooter_id) als object terug,
+ * maar een losse join kan ook een array geven. Beide vormen komen voor; zonder
+ * deze helper bleef de setup in de chat altijd leeg.
+ */
+export function firstSetupRow(value: unknown): Record<string, unknown> | null {
+  if (Array.isArray(value)) {
+    const first = value[0];
+    return first && typeof first === 'object' ? (first as Record<string, unknown>) : null;
+  }
+  return value && typeof value === 'object' ? (value as Record<string, unknown>) : null;
 }
 
 /** Onderhoudscontext: laatste 5 records + open reminders (voor onderhoudsvragen in chat). */
