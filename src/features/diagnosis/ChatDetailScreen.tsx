@@ -275,7 +275,11 @@ export default function ChatDetailScreen() {
         {pendingAction ? (
           <View style={styles.actionBar}>
             <Text style={styles.actionText}>
-              Wil je dit opslaan? ({pendingAction.type.replace(/_/g, ' ').toLowerCase()})
+              {pendingAction.type === 'ADD_TUNING_CHANGE'
+                ? `Wil je deze wijziging opslaan? ${String(pendingAction.data.part ?? 'Wijziging')}: ${String(
+                    pendingAction.data.old_value ?? 'nog niet ingevuld',
+                  )} → ${String(pendingAction.data.new_value ?? '—')}`
+                : `Wil je dit opslaan? (${pendingAction.type.replace(/_/g, ' ').toLowerCase()})`}
             </Text>
             <View style={styles.actionButtons}>
               <Button label="Opslaan" onPress={confirmAction} style={styles.actionBtn} />

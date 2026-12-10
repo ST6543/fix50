@@ -12,6 +12,7 @@ import { checkAnswer, correctionPrompt } from '../_shared/answer-checks.ts';
 import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
 import { buildCalculatorBlock } from '../_shared/toolbox.ts';
+import { jetTuningProposal } from '../_shared/tuning-proposal.ts';
 import {
   carriedOverFindings,
   extractFindings,
@@ -193,7 +194,7 @@ Deno.serve(async (req: Request) => {
           started_at: string;
         } | null,
       })
-    : { block: '', lines: [] };
+    : { block: '', lines: [], jetProposal: null };
 
   // Gebruikersbericht opslaan vóór de AI-call (ook bij timeout zit het gesprek vast in de geschiedenis).
   await admin.from('chat_messages').insert({ chat_session_id: sessionId, role: 'user', message });
@@ -298,6 +299,17 @@ Deno.serve(async (req: Request) => {
   const checkKind = nextCheckKind(findings, { startComplaint: true });
   if (assistantMessage && nextCheck) {
     assistantMessage = enforceNextCheck(assistantMessage, checkKind);
+  }
+
+  // 7b2) Geeft de chat een sproeiradvies, dan komt er meteen een
+  // ADD_TUNING_CHANGE met de oude en de nieuwe waarde bij. De gebruiker
+  // bevestigt hem met één tik; de server schrijft zelf niets.
+  if (assistantMessage && !action) {
+    action = jetTuningProposal({
+      answer: assistantMessage,
+      message,
+      proposal: calculators.jetProposal,
+    });
   }
 
   // 7c) Zelfde controles als de eval: geen claim dat de database leeg is, geen

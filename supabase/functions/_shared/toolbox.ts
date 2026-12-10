@@ -54,6 +54,17 @@ export interface CalculatorBlock {
   block: string;
   /** Dezelfde regels als lijst, voor opslag in metadata. */
   lines: string[];
+  /**
+   * Sproeiervoorstel met de oude en de nieuwe waarde. De chat gebruikt dit om
+   * meteen een ADD_TUNING_CHANGE voor te stellen. null = geen voorstel.
+   */
+  jetProposal: JetProposal | null;
+}
+
+export interface JetProposal {
+  part: string;
+  oldValue: string | null;
+  newValue: string | null;
 }
 
 const fmt1 = (v: number): string => v.toFixed(1).replace('.', ',');
@@ -115,6 +126,7 @@ function daysLabel(days: number | null): string {
 export function buildCalculatorBlock(input: CalculatorInput): CalculatorBlock {
   const { scooter, setup } = input;
   const lines: string[] = [];
+  let jetProposal: JetProposal | null = null;
 
   // ── Sproeier / carburateur ─────────────────────────────────────────
   const cc = num(setup?.cilinderinhoud_cc);
@@ -138,6 +150,14 @@ export function buildCalculatorBlock(input: CalculatorInput): CalculatorBlock {
       engineFamilyId: familyFor(scooter.engine_type),
     });
     const center = Math.round((advice.jetLow + advice.jetHigh) / 2);
+    // Alleen een voorstel als het midden echt anders is dan wat er nu in zit.
+    if (mainJet !== center) {
+      jetProposal = {
+        part: 'Hoofdsproeier',
+        oldValue: mainJet === null ? null : String(mainJet),
+        newValue: String(center),
+      };
+    }
 
     const mounted: string[] = [];
     if (mainJet !== null) mounted.push(`hoofdsproeier ${mainJet}`);
@@ -249,5 +269,6 @@ export function buildCalculatorBlock(input: CalculatorInput): CalculatorBlock {
   return {
     block: lines.join('\n'),
     lines,
+    jetProposal,
   };
 }
