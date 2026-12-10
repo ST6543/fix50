@@ -20,7 +20,9 @@ import {
   hasStartComplaint,
   isDiagnosisFollowUp,
   mergeFindings,
+  enforceNextCheck,
   nextCheckHint,
+  nextCheckKind,
   nextCheckOptions,
   type Finding,
 } from '../_shared/findings.ts';
@@ -311,6 +313,16 @@ Deno.serve(async (req: Request) => {
     } catch {
       console.error('AI-output was geen geldige JSON');
     }
+  }
+
+  // 7b) De voorgeschreven check is leidend. Kiest het model toch een eigen
+  // record (bijv. ontstekingstiming waar de luchtinlaat hoort), dan zet deze
+  // stap de check uit de FIX50-volgorde als sluitzin neer.
+  if (!usedFallback && assistantMessage && nextCheck) {
+    assistantMessage = enforceNextCheck(
+      assistantMessage,
+      nextCheckKind(findings, { startComplaint: true }),
+    );
   }
 
   // 8) Fallback: database-antwoord zonder AI — diagnose blijft deels bruikbaar.

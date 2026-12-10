@@ -366,6 +366,55 @@ export function nextCheckHint(
   return NEXT_CHECK_HINT[nextCheckKind(findings, opts)];
 }
 
+/**
+ * Woorden waaraan je ziet dat een antwoord de voorgeschreven check echt noemt.
+ * Bewust smal: een losse vermelding van "ontsteking" telt niet als vonk-test.
+ */
+const NEXT_CHECK_MATCHER: Record<NextCheckKind, RegExp> = {
+  fuel_tank: /\btank\b|bijvullen|aftanken/i,
+  start_circuit: /startmotor|startrelais|startknop/i,
+  fuel_supply: /brandstoffilter|brandstofslang|kraantje|vlotter|brandstoftoevoer|doorstroming/i,
+  ignition: /bougie|bougiedop|bougiekabel|\bcdi\b|bobine|ontstekingsspoel|pickup/i,
+  spark_quality: /vonk|bougie/i,
+  plug_wet: /\bnat\b|\bdroog\b/i,
+  spark: /vonk/i,
+  compression: /compressie/i,
+  air_intake: /luchtfilter|luchtinlaat|airbox|valse lucht|inlaat/i,
+  none: /.*/,
+};
+
+/** De voorgeschreven check als sluitzin, klaar om in het antwoord te zetten. */
+export function nextCheckStep(kind: NextCheckKind): string | null {
+  const hint = NEXT_CHECK_HINT[kind];
+  if (!hint) return null;
+  return `Volgende FIX50-check: ${hint.charAt(0).toLowerCase()}${hint.slice(1)}`;
+}
+
+/**
+ * Volgt het antwoord de voorgeschreven check? Alleen de laatste zinnen tellen:
+ * daar staat de volgende stap. Een record eerder in de tekst telt niet mee.
+ */
+export function followsNextCheck(text: string, kind: NextCheckKind): boolean {
+  if (kind === 'none') return true;
+  const sentences = text.trim().split(/(?<=[.!?])\s+/);
+  const closing = sentences.slice(-2).join(' ');
+  return NEXT_CHECK_MATCHER[kind].test(closing);
+}
+
+/**
+ * Zorgt dat het antwoord eindigt met de voorgeschreven check. Kiest het model
+ * een eigen record (bijv. ontstekingstiming terwijl de luchtinlaat hoort), dan
+ * vervangt deze functie de laatste zin door de check uit de FIX50-volgorde.
+ */
+export function enforceNextCheck(text: string, kind: NextCheckKind): string {
+  if (kind === 'none' || followsNextCheck(text, kind)) return text;
+  const step = nextCheckStep(kind);
+  if (!step) return text;
+  const sentences = text.trim().split(/(?<=[.!?])\s+/);
+  if (sentences.length === 0) return step;
+  return [...sentences.slice(0, -1), step].join(' ').trim();
+}
+
 /** Een tikbare knop: label op het scherm, message is wat er verstuurd wordt. */
 export interface CheckOption {
   label: string;

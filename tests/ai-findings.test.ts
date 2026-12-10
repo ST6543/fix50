@@ -4,12 +4,15 @@
  * redeneert in plaats van te zeggen dat de database er niets over heeft.
  */
 import {
+  enforceNextCheck,
   extractFindings,
   filterRuledOut,
   formatFindingsForPrompt,
+  followsNextCheck,
   hasStartComplaint,
   isRuledOut,
   nextCheckHint,
+  nextCheckKind,
 } from '../supabase/functions/_shared/findings';
 import {
   buildSearchQueries,
@@ -129,6 +132,35 @@ describe('nextCheckHint', () => {
 
   test('geen startklacht → geen algemene hint', () => {
     expect(nextCheckHint([], { startComplaint: false })).toBeNull();
+  });
+});
+
+describe('enforceNextCheck', () => {
+  const volledig = extractFindings([
+    'ik heb vonk, de bougie is nat en de compressie is goed, hij start niet',
+  ]);
+
+  test('vervangt een eigen record door de voorgeschreven check', () => {
+    const antwoord =
+      'Vonk, brandstof en compressie zijn bekend. Volgende stap: controleer de ontstekingstiming met een stroboscoop.';
+    const kind = nextCheckKind(volledig, { startComplaint: true });
+    expect(kind).toBe('air_intake');
+    const uit = enforceNextCheck(antwoord, kind);
+    expect(uit).toContain('luchtinlaat');
+    expect(uit).not.toContain('ontstekingstiming');
+  });
+
+  test('laat een antwoord dat de check al volgt staan', () => {
+    const antwoord =
+      'Vonk, brandstof en compressie zijn bekend. Controleer nu het luchtfilter en de inlaat op valse lucht.';
+    const kind = nextCheckKind(volledig, { startComplaint: true });
+    expect(followsNextCheck(antwoord, kind)).toBe(true);
+    expect(enforceNextCheck(antwoord, kind)).toBe(antwoord);
+  });
+
+  test('zonder voorgeschreven check blijft het antwoord gelijk', () => {
+    const antwoord = 'Controleer de ontstekingstiming.';
+    expect(enforceNextCheck(antwoord, 'none')).toBe(antwoord);
   });
 });
 
