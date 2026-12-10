@@ -13,6 +13,14 @@ import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
 import { buildCalculatorBlock } from '../_shared/toolbox.ts';
 import { jetTuningProposal } from '../_shared/tuning-proposal.ts';
+import { mergeInsightLines } from '../_shared/insights.ts';
+import {
+  detectFuelTrendServer,
+  detectPerformanceDropServer,
+  detectRunTrendServer,
+  type RunPoint,
+  type SignalRow,
+} from '../_shared/signals.ts';
 import {
   carriedOverFindings,
   extractFindings,
@@ -35,6 +43,7 @@ import {
   getTuningContext,
   getRecentMessages,
   getScooterContext,
+  getStoredInsightSignals,
   getScooterDossier,
   saveScooterDossier,
   searchWithFallback,
@@ -196,6 +205,28 @@ Deno.serve(async (req: Request) => {
       })
     : { block: '', lines: [], jetProposal: null };
 
+  // Signalen, net als bij ai-insights: verbruikstrend, meetafwijking en
+  // onderhoud. Eerst de vers berekende trend uit de eigen ritten, daarna de
+  // laatste opgeslagen inzichten van deze gebruiker/scooter.
+  const trendRuns = scooter
+    ? ((
+        await admin
+          .from('performance_runs')
+          .select('setup_id, t0_50_s, started_at')
+          .eq('scooter_id', scooter.id)
+          .not('t0_50_s', 'is', null)
+          .order('started_at', { ascending: true })
+          .limit(20)
+      ).data ?? [])
+    : [];
+  const liveSignals = [
+    detectFuelTrendServer(fuelLogs as { odometer_km: number; liters: number; filled_at: string }[]),
+    detectRunTrendServer(trendRuns as unknown as RunPoint[]),
+    detectPerformanceDropServer(trendRuns as unknown as RunPoint[]),
+  ].filter((s): s is SignalRow => s !== null);
+  const storedSignals = scooter ? await getStoredInsightSignals(admin as never, userId, scooter.id) : [];
+  const insightLines = mergeInsightLines(storedSignals, liveSignals);
+
   // Gebruikersbericht opslaan vóór de AI-call (ook bij timeout zit het gesprek vast in de geschiedenis).
   await admin.from('chat_messages').insert({ chat_session_id: sessionId, role: 'user', message });
 
@@ -278,6 +309,7 @@ Deno.serve(async (req: Request) => {
         nextCheck,
         carriedKeys: diagnosisActive ? carriedOver.map((f) => f.key) : [],
         calculatorBlock: calculators.block || null,
+        insightContext: insightLines,
       }),
     },
     ...history.map((m) => ({ role: m.role, content: m.content })),

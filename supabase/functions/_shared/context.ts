@@ -318,6 +318,31 @@ export async function getMaintenanceContext(
   };
 }
 
+/**
+ * Laatste opgeslagen ai_insights-signalen voor deze gebruiker en scooter.
+ * Scooter-loze signalen (scooter_id null) tellen mee: die gaan over de rijder.
+ * Een databasefout mag de chat nooit blokkeren, dus dan gewoon een lege lijst.
+ */
+export async function getStoredInsightSignals(
+  serviceClient: { from: Function },
+  userId: string,
+  scooterId: string | null,
+): Promise<{ kind: string; severity: string; title: string; detail: string }[]> {
+  let query = serviceClient
+    .from('ai_insights')
+    .select('kind, severity, title, detail, scooter_id, created_at')
+    .eq('user_id', userId);
+  query = scooterId ? query.or(`scooter_id.eq.${scooterId},scooter_id.is.null`) : query;
+  const { data, error } = await query.order('created_at', { ascending: false }).limit(10);
+  if (error || !Array.isArray(data)) return [];
+  return (data as { kind: string; severity: string; title: string; detail: string }[]).map((r) => ({
+    kind: r.kind,
+    severity: r.severity,
+    title: r.title,
+    detail: r.detail,
+  }));
+}
+
 export async function getTuningContext(serviceClient: { from: Function }, scooterId: string): Promise<string[]> {
   const { data, error } = await serviceClient
     .from('tuning_changes')

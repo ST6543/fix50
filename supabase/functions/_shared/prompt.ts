@@ -31,6 +31,8 @@ export function buildSystemPrompt(args: {
   carriedKeys?: FindingKey[];
   /** Uitkomsten van de FIX50-rekenaars met de setup van deze scooter. */
   calculatorBlock?: string | null;
+  /** Laatste signalen (verbruikstrend, meetafwijking, onderhoud) als regels. */
+  insightContext?: string[] | null;
 }): string {
   const scooterBlock = args.scooter
     ? [
@@ -64,6 +66,9 @@ export function buildSystemPrompt(args: {
           .join('\n')
       : 'Geen onderhoudscontext.';
 
+  const insightBlock =
+    args.insightContext && args.insightContext.length > 0 ? args.insightContext.join('\n') : null;
+
   const findingsBlock = formatFindingsForPrompt(
     args.findings ?? [],
     args.ruledOut ?? [],
@@ -88,6 +93,7 @@ HARDE REGELS:
 12. Staat er een sectie BLOKKEN-KENNISBANK, dan mag je antwoorden daarop bouwen. Is het blok een schakelblok (AM6/Derbi), adviseer dan bij vermogen/toerenlenen NOOIT een variator of rollen maar vertanding (kettingtandwiel voor/achter). Noem bougiewereldverandering begrensd op de bougiefamilie uit de sectie (gebruik 'x' als placeholder voor de hittegraad).
 13. Komt een check uit een eerder gesprek over deze scooter (zo gemarkeerd in VASTGESTELDE CHECKS), dan is je EERSTE zin een korte samenvatting van wat al bevestigd is én welke check nog openstaat; gebruik daarvoor de BEGINSAMENVATTING als die er staat. Vraag een bevestigde check nooit opnieuw. Bouwt de vraag niet op deze diagnose voort, gebruik het dossier dan alleen als achtergrond en ga in op de vraag.
 14. Gaat de vraag over de setup, sproeier/carburateur, vertanding, verbruik of kilometerstand, gebruik dan de getallen uit REKENTOOLS en noem ze letterlijk. Staan die getallen er, stel dan geen tegenvraag over dezelfde invoer. Ontbreekt er invoer, noem dan precies welk veld in de setup nog ingevuld moet worden.
+15. Gaat de vraag over verbruik, metingen/tijden of onderhoud, gebruik dan de getallen uit SIGNALEN en noem ze letterlijk (bijv. "1 op 22,4 i.p.v. 1 op 26,1"). Staat een signaal er niet, zeg dan wat er nog ontbreekt (bijv. te weinig tankbeurten). Verzin geen trend die er niet staat.
 
 VOORBEELD VAN DE JUISTE AANPAK (toon en lengte):
 - Gebruiker: "hij start niet" → "Om gericht te zoeken: vonkt de bougie als je hem tegen het blok houdt?" (één check, daarna pas oorzaken)
@@ -99,7 +105,7 @@ VOERTUIGCONTEXT:
 ${scooterBlock}${args.calculatorBlock ? `\n\nREKENTOOLS (berekend met de FIX50-rekenaars uit de setup van deze scooter):\n${args.calculatorBlock}\nGebruik deze getallen letterlijk als de vraag over afstelling, vertanding, verbruik of kilometerstand gaat. Reken zelf niets opnieuw uit en verzin geen waarden. Noem een aanname (zoals gietijzer of sport) ook als aanname. Ontbreekt een getal, zeg dan welke invoer in de setup nodig is.` : ''}
 
 ONDERHOUDSCONTEXT:
-${maintenanceBlock}${tuningBlock ? `\n\nRECENTE TUNINGWIJZIGINGEN (Afstelhulp-log; oudste data is relevante context):\n${tuningBlock}` : ''}${args.blockContext ? `\n\nBLOKKEN-KENNISBANK (FIX50 Afstelhulp; richtlijnen, geen garantie):\n${args.blockContext}` : ''}${findingsBlock ? `\n\n${findingsBlock}` : ''}`;
+${maintenanceBlock}${tuningBlock ? `\n\nRECENTE TUNINGWIJZIGINGEN (Afstelhulp-log; oudste data is relevante context):\n${tuningBlock}` : ''}${args.blockContext ? `\n\nBLOKKEN-KENNISBANK (FIX50 Afstelhulp; richtlijnen, geen garantie):\n${args.blockContext}` : ''}${insightBlock ? `\n\nSIGNALEN (berekend uit de ritten van deze scooter, dezelfde signalen als ai-insights):\n${insightBlock}` : ''}${findingsBlock ? `\n\n${findingsBlock}` : ''}`;
 }
 
 export function buildUserTurn(

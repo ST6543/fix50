@@ -49,9 +49,9 @@ function winterCorrection(filledAtIso: string): number {
 export function detectFuelTrendServer(logs: FuelPoint[]): SignalRow | null {
   const sorted = [...logs]
     .sort((a, b) => a.filled_at.localeCompare(b.filled_at))
-    .filter((p, i, arr) => i === 0 || p.odometer_km > arr[i - 1].odometer_km)
+    .filter((p, i, arr) => i === 0 || p.odometer_km > arr[i - 1]!.odometer_km)
     .map((p, i, arr) => {
-      const distanceKm = i === 0 ? 0 : p.odometer_km - arr[i - 1].odometer_km;
+      const distanceKm = i === 0 ? 0 : p.odometer_km - arr[i - 1]!.odometer_km;
       return { distanceKm, liters: p.liters, filledAtIso: p.filled_at };
     })
     .filter((p) => p.distanceKm >= MIN_FUEL_DISTANCE_KM && p.liters > 0)
@@ -73,7 +73,7 @@ export function detectFuelTrendServer(logs: FuelPoint[]): SignalRow | null {
   const allWorse = recent.every((p) => ratioOf(p) < FUEL_WORSE_RATIO);
   if (!allWorse) return null;
 
-  const latest = recent[recent.length - 1];
+  const latest = recent[recent.length - 1]!;
   const dropPct = Math.round((1 - ratioOf(latest)) * 100);
   return {
     kind: 'verbruik',
