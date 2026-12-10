@@ -25,6 +25,7 @@ import {
   type Finding,
 } from '../_shared/findings.ts';
 import {
+  dropOffTopic,
   formatDiagnosisForPrompt,
   getMaintenanceContext,
   getTuningContext,
@@ -138,13 +139,17 @@ Deno.serve(async (req: Request) => {
 
   // Database eerst: relevante FIX50-records ophalen (met de eerdere klacht als context).
   const engineType = scooter?.engine_type ?? null;
-  const diagnosisRows = await searchWithFallback(
+  const searchRows = await searchWithFallback(
     admin as never,
     message,
     engineType,
     12,
     previousUserTexts,
   );
+  // Vangnet: dezelfde klachtfilter als in de zoekfunctie. Zo kan een zijspoor
+  // (koppelingshuis bij oververhitting, accu bij "slaat meteen af") nooit de
+  // eerste check worden, ook niet als de zoekfunctie het record als eerste zet.
+  const diagnosisRows = dropOffTopic(searchRows, message);
   const maintenance = scooter
     ? await getMaintenanceContext(admin as never, scooter.id)
     : { recent: [], openReminders: [] };

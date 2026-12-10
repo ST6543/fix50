@@ -14,6 +14,8 @@ import {
 import {
   buildSearchQueries,
   dedupeByProblem,
+  dropOffTopic,
+  offTopicRescueQueries,
   type SearchedDiagnosis,
 } from '../supabase/functions/_shared/context';
 import { buildSystemPrompt } from '../supabase/functions/_shared/prompt';
@@ -181,6 +183,71 @@ describe('dedupeByProblem', () => {
     expect(zonder).not.toContain('start niet');
     expect(met).toContain('start niet');
     expect(met.length).toBeGreaterThan(zonder.length);
+  });
+
+  test('"slaat meteen af" zoekt ook op stationair', () => {
+    expect(buildSearchQueries('hij start wel maar slaat meteen af')).toContain('stationair');
+  });
+});
+
+describe('dropOffTopic', () => {
+  const row = (problem: string, category: string): SearchedDiagnosis => ({
+    id: problem,
+    category,
+    engine_type: 'Vespa',
+    problem,
+    symptoms: '',
+    causes: '',
+    visual_test: null,
+    measurement_test: null,
+    road_test: null,
+    solution: null,
+    severity: 'info',
+    score: 1,
+  });
+
+  test('oververhitting laat CVT-records vallen', () => {
+    const rows = [row('Motor te heet', 'Koeling'), row('Koppelingshuis blauw', 'CVT')];
+    const out = dropOffTopic(rows, 'hij wordt heel heet na tien minuten rijden');
+    expect(out.map((r) => r.problem)).toEqual(['Motor te heet']);
+  });
+
+  test('noemt de gebruiker de koppeling zelf, dan blijft het record staan', () => {
+    const rows = [row('Motor te heet', 'Koeling'), row('Koppelingshuis blauw', 'CVT')];
+    const out = dropOffTopic(rows, 'hij wordt heet en het koppelingshuis is blauw');
+    expect(out).toHaveLength(2);
+  });
+
+  test('"slaat meteen af" laat accu- en startrecords vallen', () => {
+    const rows = [
+      row('Accu zakt onder belasting', 'Accu & Elektra'),
+      row('Luchtfilter verstopt', 'Luchtinlaat'),
+    ];
+    const out = dropOffTopic(rows, 'hij start wel maar slaat meteen af');
+    expect(out.map((r) => r.problem)).toEqual(['Luchtfilter verstopt']);
+  });
+
+  test('noemt de gebruiker de accu zelf, dan blijft het record staan', () => {
+    const rows = [row('Accu zakt onder belasting', 'Accu & Elektra')];
+    expect(dropOffTopic(rows, 'hij slaat af en de accu is nieuw')).toHaveLength(1);
+  });
+
+  test('de tweede zoekronde gebruikt de klacht, niet het zijspoor', () => {
+    expect(offTopicRescueQueries('hij start wel maar slaat meteen af')).toEqual([
+      'stationair',
+      'valse lucht',
+    ]);
+    expect(offTopicRescueQueries('hij wordt heel heet')).toEqual(['koeling', 'wordt heet']);
+  });
+
+  test('noemt de gebruiker het systeem, dan is er geen tweede ronde nodig', () => {
+    expect(offTopicRescueQueries('hij slaat af en de accu is nieuw')).toEqual([]);
+  });
+
+  test('zonder klacht verandert er niets, en een lege uitkomst valt terug', () => {
+    const rows = [row('Koppelingshuis blauw', 'CVT')];
+    expect(dropOffTopic(rows, 'hij trilt bij optrekken')).toHaveLength(1);
+    expect(dropOffTopic(rows, 'hij wordt heet')).toHaveLength(1);
   });
 });
 

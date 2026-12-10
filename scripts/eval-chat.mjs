@@ -355,7 +355,9 @@ const SCENARIOS = [
     name: 'Start wel, slaat meteen af',
     engine: 'Orion',
     turns: ['hij start wel maar slaat meteen af'],
-    accept: /stationair|brandstof|choke|sproeier|luchtfilter|membraan/i,
+    // Luchtinlaat (inlaatspruitstuk/valse lucht) is net als filter en membraan
+    // een geldige eerste check; de accu hoort hier niet als eerste.
+    accept: /stationair|brandstof|choke|sproeier|luchtfilter|membraan|inlaatspruitstuk|valse lucht/i,
   },
   {
     id: 'S31',

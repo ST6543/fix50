@@ -93,7 +93,64 @@ const COMPLAINT_QUERIES: { pattern: RegExp; query: string }[] = [
   { pattern: /\b(heet|oververhit|warmloper)\b/, query: 'wordt heet' },
   { pattern: /\b(rata?elt?|tikt|giert|bromt|geluid|herrie)\b/, query: 'maakt geluid' },
   { pattern: /\b(accu|elektrisch|verlichting|kortsluiting|zekering)\b/, query: 'elektrisch probleem' },
+  // "slaat meteen af" is een stationair-/brandstofklacht; zonder deze vraag
+  // vindt de zoekfunctie vooral accu-records die over "afvallen" praten.
+  { pattern: /\bslaat\s+(meteen|direct|gelijk|snel)?\s*af\b/, query: 'stationair' },
 ];
+
+/**
+ * Systemen die bij een klacht vaak als eerste check opduiken, terwijl ze een
+ * zijspoor zijn. Voorbeeld: bij oververhitting komt "koppelingshuis blauw"
+ * bovendrijven, en bij "slaat meteen af" de accu. De filter dropt die records
+ * alleen als de gebruiker het systeem zelf niet noemt.
+ */
+const OFF_TOPIC_FILTERS: { complaint: RegExp; system: RegExp; rescue: string[] }[] = [
+  {
+    complaint: /\b(heet|oververhit|warmloper|warm\s+wordt|temperatuur|koelvloeistof)\b/i,
+    system: /\b(koppeling|koppelingshuis|variator|variateur|rollen|snaar|drukveer|trekveer|cvt)\b/i,
+    rescue: ['koeling', 'wordt heet'],
+  },
+  {
+    complaint:
+      /\b(slaat|valt)\s+(meteen|direct|gelijk|snel)\s+af\b|\bvalt\s+uit\s+(zodra|meteen|direct)\b|\bslaat\s+af\b/i,
+    system: /\b(accu|startmotor|startrelais|startknop|laadspanning|lekstroom|stator|regelaar|kabelboom|startcircuit)\b/i,
+    rescue: ['stationair', 'valse lucht'],
+  },
+];
+
+/**
+ * Zoekvragen voor als de klachtfilter alle treffers weghaalt. Dan bevat de
+ * eerste zoekronde alleen zijspoor-records (bijv. alleen accu-records voor
+ * "slaat meteen af"), en zonder deze tweede ronde blijven die staan.
+ */
+export function offTopicRescueQueries(text: string): string[] {
+  const t = (text ?? '').toLowerCase();
+  const out: string[] = [];
+  for (const filter of OFF_TOPIC_FILTERS) {
+    if (!filter.complaint.test(t)) continue;
+    if (filter.system.test(t)) continue;
+    out.push(...filter.rescue);
+  }
+  return [...new Set(out)];
+}
+
+/**
+ * Haalt records weg die bij deze klacht een bekend zijspoor zijn. Blijft er
+ * niets over, dan blijven de originele treffers staan: een lege lijst maakt de
+ * AI pas echt blind.
+ */
+export function dropOffTopic(rows: SearchedDiagnosis[], text: string): SearchedDiagnosis[] {
+  const t = (text ?? '').toLowerCase();
+  let out = rows;
+  for (const filter of OFF_TOPIC_FILTERS) {
+    if (!filter.complaint.test(t)) continue;
+    // Noemt de gebruiker het systeem zelf, dan is het geen zijspoor.
+    if (filter.system.test(t)) continue;
+    const kept = out.filter((r) => !filter.system.test(`${r.problem} ${r.category}`.toLowerCase()));
+    if (kept.length > 0) out = kept;
+  }
+  return out;
+}
 
 /**
  * Zoekvragen voor één klacht: de volledige zin, de herkende klacht, de
@@ -176,7 +233,23 @@ export async function searchWithFallback(
     if (all.length >= limit * 3) break;
   }
 
-  return dedupeByProblem(all).slice(0, limit);
+  // Laatst genoemde klacht telt: een vervolgvraag ("en nu?") houdt de
+  // oorspronkelijke klacht in beeld via de eerdere gebruikersberichten.
+  const contextText = [message, ...previousUserMessages.slice(-2)].join(' ');
+  let rows = dropOffTopic(dedupeByProblem(all), contextText);
+
+  // Haalt de filter alles weg (of blijft alleen het zijspoor over), zoek dan
+  // breder: dezelfde klacht zonder motorfilter. De filter draait daarna opnieuw,
+  // zodat de zijspoor-records alsnog verdwijnen.
+  const rescueQueries = offTopicRescueQueries(contextText);
+  if (rescueQueries.length > 0) {
+    const rescue: SearchedDiagnosis[] = [];
+    for (const query of rescueQueries) {
+      rescue.push(...(await searchDiagnosis(serviceClient, query, null, 4)));
+    }
+    if (rescue.length > 0) rows = dropOffTopic(dedupeByProblem([...rows, ...rescue]), contextText);
+  }
+  return rows.slice(0, limit);
 }
 
 export async function getScooterContext(
