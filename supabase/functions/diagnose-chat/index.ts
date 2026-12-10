@@ -8,6 +8,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { errorJson, json, preflight } from '../_shared/cors.ts';
 import { aiResponseSchema, chatRequestSchema, type AiResponse } from '../_shared/schemas.ts';
 import { callAi } from '../_shared/ai.ts';
+import { checkAnswer, correctionPrompt } from '../_shared/answer-checks.ts';
 import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
 import { buildCalculatorBlock } from '../_shared/toolbox.ts';
@@ -284,45 +285,53 @@ Deno.serve(async (req: Request) => {
 
   const ai = await callAi(turns);
   if (ai.ok && ai.content) {
-    try {
-      const jsonText = ai.content.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
-      const raw = JSON.parse(jsonText) as unknown;
-      const validated = aiResponseSchema.safeParse(raw);
-      if (validated.success) {
-        assistantMessage = validated.data.message;
-        action = validated.data.action ?? null;
-      } else {
-        // Een ongeldige actie mag het hele antwoord niet weggooien: de tekst is
-        // nog steeds bruikbaar, alleen de actie vervalt (er wordt niets uitgevoerd).
-        const text = (raw as { message?: unknown } | null)?.message;
-        const fallbackParse =
-          typeof text === 'string' && text.trim().length > 0
-            ? aiResponseSchema.safeParse({ message: text, action: null })
-            : null;
-        if (fallbackParse?.success) {
-          assistantMessage = fallbackParse.data.message;
-          action = null;
-          console.error(
-            'AI-actie ongeldig, antwoord zonder actie gebruikt:',
-            validated.error.issues[0]?.message,
-          );
-        } else {
-          console.error('AI-output faalde schema-validatie:', validated.error.issues[0]?.message);
-        }
-      }
-    } catch {
-      console.error('AI-output was geen geldige JSON');
+    const parsed = parseAiAnswer(ai.content);
+    if (parsed) {
+      assistantMessage = parsed.message;
+      action = parsed.action;
     }
   }
 
   // 7b) De voorgeschreven check is leidend. Kiest het model toch een eigen
   // record (bijv. ontstekingstiming waar de luchtinlaat hoort), dan zet deze
   // stap de check uit de FIX50-volgorde als sluitzin neer.
-  if (!usedFallback && assistantMessage && nextCheck) {
-    assistantMessage = enforceNextCheck(
-      assistantMessage,
-      nextCheckKind(findings, { startComplaint: true }),
-    );
+  const checkKind = nextCheckKind(findings, { startComplaint: true });
+  if (assistantMessage && nextCheck) {
+    assistantMessage = enforceNextCheck(assistantMessage, checkKind);
+  }
+
+  // 7c) Zelfde controles als de eval: geen claim dat de database leeg is, geen
+  // oorzaak die al afvalt en geen vraag naar een bevestigde check. Bij een fout
+  // mag het model het antwoord één keer opnieuw schrijven; het betere antwoord
+  // blijft staan.
+  if (assistantMessage) {
+    const answerArgs = {
+      sourceCount: relevantRows.length,
+      findings: promptFindings,
+      ruledOut: removed,
+    };
+    const firstProblems = checkAnswer({ message: assistantMessage, ...answerArgs });
+    if (firstProblems.length > 0) {
+      console.error('AI-antwoord afgekeurd:', firstProblems.map((p) => p.code).join(','));
+      const retry = await callAi([
+        ...turns,
+        { role: 'system' as const, content: correctionPrompt(firstProblems) },
+      ]);
+      const retryParsed = retry.ok && retry.content ? parseAiAnswer(retry.content) : null;
+      if (retryParsed) {
+        const retryMessage = nextCheck
+          ? enforceNextCheck(retryParsed.message, checkKind)
+          : retryParsed.message;
+        const retryProblems = checkAnswer({ message: retryMessage, ...answerArgs });
+        if (retryProblems.length <= firstProblems.length) {
+          assistantMessage = retryMessage;
+          action = retryParsed.action;
+        }
+        if (retryProblems.length > 0) {
+          console.error('Tweede AI-antwoord ook afgekeurd:', retryProblems.map((p) => p.code).join(','));
+        }
+      }
+    }
   }
 
   // 8) Fallback: database-antwoord zonder AI — diagnose blijft deels bruikbaar.
@@ -366,6 +375,37 @@ Deno.serve(async (req: Request) => {
     })),
   });
 });
+
+/** Leest het JSON-antwoord van het model; null als het onbruikbaar is. */
+function parseAiAnswer(content: string): { message: string; action: AiResponse['action'] } | null {
+  try {
+    const jsonText = content.replace(/^```(?:json)?\s*/i, '').replace(/```$/, '').trim();
+    const raw = JSON.parse(jsonText) as unknown;
+    const validated = aiResponseSchema.safeParse(raw);
+    if (validated.success) {
+      return { message: validated.data.message, action: validated.data.action ?? null };
+    }
+    // Een ongeldige actie mag het hele antwoord niet weggooien: de tekst is
+    // nog steeds bruikbaar, alleen de actie vervalt (er wordt niets uitgevoerd).
+    const text = (raw as { message?: unknown } | null)?.message;
+    const fallbackParse =
+      typeof text === 'string' && text.trim().length > 0
+        ? aiResponseSchema.safeParse({ message: text, action: null })
+        : null;
+    if (fallbackParse?.success) {
+      console.error(
+        'AI-actie ongeldig, antwoord zonder actie gebruikt:',
+        validated.error.issues[0]?.message,
+      );
+      return { message: fallbackParse.data.message, action: null };
+    }
+    console.error('AI-output faalde schema-validatie:', validated.error.issues[0]?.message);
+    return null;
+  } catch {
+    console.error('AI-output was geen geldige JSON');
+    return null;
+  }
+}
 
 function buildFallbackMessage(
   message: string,
