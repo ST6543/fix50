@@ -161,6 +161,14 @@ describe('nextCheckOptions', () => {
     ]);
   });
 
+  test('vonk-opties als de vonk nooit genoemd is', () => {
+    const findings = extractFindings(['hij start niet, de bougie is nat en de compressie is goed']);
+    expect(nextCheckOptions(findings, { startComplaint: true }).map((o) => o.label)).toEqual([
+      'De bougie vonkt',
+      'Geen vonk',
+    ]);
+  });
+
   test('startcircuit-opties als de startmotor niet draait', () => {
     const findings = extractFindings(['de startmotor draait niet']);
     expect(nextCheckOptions(findings, { startComplaint: true }).map((o) => o.label)).toEqual([

@@ -114,6 +114,19 @@ describe('nextCheckHint', () => {
     expect(hint).toContain('ontsteking');
   });
 
+  test('vonk nooit genoemd → vonktest, geen compressie', () => {
+    const f = extractFindings(['hij start niet, de bougie is nat en de compressie is goed']);
+    const hint = nextCheckHint(f, { startComplaint: true });
+    expect(hint).toContain('vonkt');
+    expect(hint).not.toContain('compressietest');
+    expect(hint).not.toContain('luchtinlaat');
+  });
+
+  test('verzuipt met natte bougie zonder vonk → vonktest', () => {
+    const f = extractFindings(['hij verzuipt en de bougie is nat, hij start niet']);
+    expect(nextCheckHint(f, { startComplaint: true })).toContain('vonkt');
+  });
+
   test('geen startklacht → geen algemene hint', () => {
     expect(nextCheckHint([], { startComplaint: false })).toBeNull();
   });

@@ -307,6 +307,7 @@ export type NextCheckKind =
   | 'ignition'
   | 'spark_quality'
   | 'plug_wet'
+  | 'spark'
   | 'compression'
   | 'air_intake'
   | 'none';
@@ -325,6 +326,9 @@ export function nextCheckKind(
   if (state('vonk') === 'afwezig') return 'ignition';
   if (state('vonk') === 'zwak') return 'spark_quality';
   if (state('brandstof_cilinder') !== 'aanwezig') return 'plug_wet';
+  // Vonk nooit genoemd? Dan is dat de grootste open vraag. Compressie en de
+  // luchtinlaat komen pas na de vonk in de FIX50-volgorde.
+  if (state('vonk') !== 'aanwezig') return 'spark';
   if (state('compressie') !== 'aanwezig') return 'compression';
   return 'air_intake';
 }
@@ -342,6 +346,8 @@ const NEXT_CHECK_HINT: Record<NextCheckKind, string | null> = {
     'Controleer eerst bougie en bougiedop: een zwakke vonk is nog niet uitgesloten.',
   plug_wet:
     'Vraag of de bougie nat of droog is na een startpoging: nat = brandstof komt aan, droog = brandstoftoevoer.',
+  spark:
+    'Vraag eerst of de bougie vonkt: trek de bougie eruit, houd hem tegen het blok en start. Geen vonk = zoek het in de ontsteking (bougie, bougiedop, kabel, CDI).',
   compression:
     'Stel een compressietest voor (FIX50-record "Zuigerveren versleten" noemt deze meting): vonk en brandstof zijn er al.',
   air_intake:
@@ -410,6 +416,10 @@ const NEXT_CHECK_OPTIONS: Record<NextCheckKind, CheckOption[]> = {
   plug_wet: [
     { label: 'Bougie is nat', message: 'De bougie is nat.' },
     { label: 'Bougie is droog', message: 'De bougie is droog.' },
+  ],
+  spark: [
+    { label: 'De bougie vonkt', message: 'De bougie vonkt.' },
+    { label: 'Geen vonk', message: 'Er is geen vonk.' },
   ],
   compression: [
     { label: 'Compressie is goed', message: 'De compressie is goed.' },
