@@ -321,26 +321,52 @@ export async function getMaintenanceContext(
 /**
  * Laatste opgeslagen ai_insights-signalen voor deze gebruiker en scooter.
  * Scooter-loze signalen (scooter_id null) tellen mee: die gaan over de rijder.
+ * Alleen recente rijen (standaard 14 dagen) tellen mee: een oude verbruikstrend
+ * mag niet als actueel advies in de chat belanden.
  * Een databasefout mag de chat nooit blokkeren, dus dan gewoon een lege lijst.
  */
+export const STORED_INSIGHT_MAX_AGE_DAYS = 14;
+
 export async function getStoredInsightSignals(
   serviceClient: { from: Function },
   userId: string,
   scooterId: string | null,
+  maxAgeDays: number = STORED_INSIGHT_MAX_AGE_DAYS,
 ): Promise<{ kind: string; severity: string; title: string; detail: string }[]> {
+  const since = new Date(Date.now() - maxAgeDays * 24 * 60 * 60 * 1000).toISOString();
   let query = serviceClient
     .from('ai_insights')
     .select('kind, severity, title, detail, scooter_id, created_at')
     .eq('user_id', userId);
-  query = scooterId ? query.or(`scooter_id.eq.${scooterId},scooter_id.is.null`) : query;
+  // Filter op de database als die dat ondersteunt; plaatsing vóór en na de
+  // scooter-filter maakt de functie bruikbaar met verschillende mock-clients.
+  if (typeof query?.gte === 'function') {
+    const filtered = query.gte('created_at', since);
+    if (filtered) query = filtered;
+  }
+  if (scooterId && typeof query?.or === 'function') {
+    const scoped = query.or(`scooter_id.eq.${scooterId},scooter_id.is.null`);
+    if (scoped) query = scoped;
+  }
+  if (typeof query?.gte === 'function') {
+    const filtered = query.gte('created_at', since);
+    if (filtered) query = filtered;
+  }
   const { data, error } = await query.order('created_at', { ascending: false }).limit(10);
   if (error || !Array.isArray(data)) return [];
-  return (data as { kind: string; severity: string; title: string; detail: string }[]).map((r) => ({
-    kind: r.kind,
-    severity: r.severity,
-    title: r.title,
-    detail: r.detail,
-  }));
+  const cutoff = Date.parse(since);
+  return (data as { kind: string; severity: string; title: string; detail: string; created_at?: string | null }[])
+    .filter((r) => {
+      if (!r.created_at) return true;
+      const t = Date.parse(r.created_at);
+      return Number.isNaN(t) || t >= cutoff;
+    })
+    .map((r) => ({
+      kind: r.kind,
+      severity: r.severity,
+      title: r.title,
+      detail: r.detail,
+    }));
 }
 
 export async function getTuningContext(serviceClient: { from: Function }, scooterId: string): Promise<string[]> {
