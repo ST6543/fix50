@@ -357,6 +357,7 @@ export async function getStoredInsightSignals(
   const cutoff = Date.parse(since);
   return (data as { kind: string; severity: string; title: string; detail: string; created_at?: string | null }[])
     .filter((r) => {
+      if (r.severity === 'info') return false;
       if (!r.created_at) return true;
       const t = Date.parse(r.created_at);
       return Number.isNaN(t) || t >= cutoff;
