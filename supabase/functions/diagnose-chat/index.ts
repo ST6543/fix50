@@ -9,6 +9,7 @@ import { errorJson, json, preflight } from '../_shared/cors.ts';
 import { aiResponseSchema, chatRequestSchema, type AiResponse } from '../_shared/schemas.ts';
 import { callAi } from '../_shared/ai.ts';
 import { checkAnswer, correctionPrompt } from '../_shared/answer-checks.ts';
+import { buildFallbackAnswer } from '../_shared/fallback.ts';
 import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
 import { buildCalculatorBlock } from '../_shared/toolbox.ts';
@@ -34,7 +35,6 @@ import {
   nextCheckHint,
   nextCheckKind,
   nextCheckOptions,
-  type Finding,
 } from '../_shared/findings.ts';
 import {
   dropOffTopic,
@@ -316,7 +316,8 @@ Deno.serve(async (req: Request) => {
     { role: 'user' as const, content: buildUserTurn(message, diagnosisBlock, openingReminder, calcReminder) },
   ];
 
-  const ai = await callAi(turns);
+  // Eén korte herkansing bij een tijdelijke fout (429, 5xx, timeout).
+  const ai = await callAi(turns, { retry: 1 });
   if (ai.ok && ai.content) {
     const parsed = parseAiAnswer(ai.content);
     if (parsed) {
@@ -378,10 +379,18 @@ Deno.serve(async (req: Request) => {
     }
   }
 
-  // 8) Fallback: database-antwoord zonder AI — diagnose blijft deels bruikbaar.
+  // 8) Fallback: antwoord zonder AI. De gebruiker houdt de checks die hij zelf
+  // noemde, de berekende getallen en de voorgeschreven volgende check.
   if (!assistantMessage) {
     usedFallback = true;
-    assistantMessage = buildFallbackMessage(message, relevantRows, findings);
+    console.error('AI-terugval gebruikt:', ai.error ?? 'schema');
+    assistantMessage = buildFallbackAnswer({
+      message,
+      rows: relevantRows,
+      findings: promptFindings,
+      calcLines: calculators.lines,
+      nextCheck: nextCheck ? checkKind : 'none',
+    });
   }
 
   // 9) Assistant-bericht met metadata opslaan
@@ -451,32 +460,3 @@ function parseAiAnswer(content: string): { message: string; action: AiResponse['
   }
 }
 
-function buildFallbackMessage(
-  message: string,
-  rows: SearchedDiagnosis[],
-  findings: Finding[] = [],
-): string {
-  if (rows.length === 0) {
-    return 'Ik kan dit op basis van de beschikbare FIX50-gegevens nog niet betrouwbaar bepalen. ' +
-      'Kun je iets meer vertellen, bijvoorbeeld of de motor start en of het probleem koud of warm optreedt?';
-  }
-  const top = rows.slice(0, 3);
-  const known =
-    findings.length > 0
-      ? `Wat je al noemde: ${findings.map((f) => `${f.label.toLowerCase()} (${f.state})`).join(', ')}. `
-      : '';
-  const lines: string[] = [
-    'Ik kan de AI-assistent momenteel niet bereiken. ' +
-      known +
-      'Deze FIX50-diagnoses passen nog het meest bij je klacht:',
-    '',
-  ];
-  for (const r of top) {
-    lines.push(`• ${r.problem}${r.symptoms ? ` — ${r.symptoms}` : ''}`);
-    if (r.causes) lines.push(`  Mogelijke oorzaak: ${r.causes}`);
-    if (r.solution) lines.push(`  Oplossing: ${r.solution}`);
-    lines.push('');
-  }
-  lines.push('Controleer eerst wat je zelf veilig kunt zien, en deel het resultaat hier voor een gerichtere diagnose.');
-  return lines.join('\n');
-}

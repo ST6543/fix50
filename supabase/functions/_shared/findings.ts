@@ -422,6 +422,16 @@ export interface CheckOption {
 }
 
 /**
+ * Korte regel over de bevestigde checks, voor het terugval-antwoord zonder AI.
+ * Leeg als de gebruiker nog niets noemde.
+ */
+export function formatFindingsForFallback(findings: Finding[]): string {
+  if (findings.length === 0) return '';
+  const parts = findings.map((f) => `${f.label.toLowerCase()} ${SUMMARY_STATE[f.state]}`);
+  return `Wat je al noemde: ${parts.join(', ')}.`;
+}
+
+/**
  * Antwoorden die de gebruiker met één tik kan geven. De message-tekst is zo
  * gekozen dat extractFindings hem herkent, zodat de check ook echt wordt
  * vastgelegd in plaats van alleen als losse tekst in het gesprek te staan.

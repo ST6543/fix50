@@ -29,7 +29,7 @@ wordt gebouwd zonder dat de gebruiker erom vraagt.
 
 ## 1. Terugval bij providerfout echt bruikbaar maken
 
-- **Prioriteit:** 1 · **Status:** `open`
+- **Prioriteit:** 1 · **Status:** `bezig` (code klaar, checks groen; nog niet gedeployed of live gezien)
 - **Waarom:** bij een AI-fout (429, timeout, schema) geeft de chat nu
   `buildFallbackMessage`: een kale lijst FIX50-records. De vastgestelde checks,
   de voorgeschreven volgende check en de rekengetallen vallen dan weg. Dat is
@@ -37,7 +37,8 @@ wordt gebouwd zonder dat de gebruiker erom vraagt.
 - **Wat:** de terugval bevat de bevestigde checks, de ene volgende check en de
   berekende getallen. Plus één korte herkansing met backoff vóór de terugval.
 - **Raakt:** `supabase/functions/diagnose-chat/index.ts`, `_shared/ai.ts`,
-  `tests/`.
+  `_shared/ai-retry.ts`, `_shared/fallback.ts`, `_shared/findings.ts`,
+  `tests/ai-fallback.test.ts`.
 - **Klaar als:** bij een geforceerde providerfout het antwoord de checks en de
   volgende check noemt, en een test dat afdekt.
 
@@ -179,3 +180,4 @@ wordt gebouwd zonder dat de gebruiker erom vraagt.
 | Datum | Wat |
 |---|---|
 | 2026-12-13 | Wachtrij aangemaakt met 12 taken uit de brainstormsessie over de diagnose-chat. |
+| 2026-12-13 | Taak 1 gebouwd: terugval noemt de checks, de berekende getallen en de volgende check; `callAi` herhaalt een tijdelijke fout één keer. `tsc` en 634 jest-tests groen. Nog niet gedeployed. |

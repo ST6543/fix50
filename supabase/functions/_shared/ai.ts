@@ -2,7 +2,13 @@
  * AI-adapter voor Edge Functions. De API-key komt uitsluitend uit Deno.env
  * (supabase secrets set AI_API_KEY=...) en verlaat de server nooit.
  * OpenAI-compatibel zodat provider later wisselbaar is via AI_API_BASE/AI_MODEL.
+ *
+ * Tijdelijke fouten (429, 5xx, timeout, netwerk, leeg antwoord) krijgen één
+ * korte herkansing. Lukt die ook niet, dan valt de chat terug op een antwoord
+ * zonder AI (zie fallback.ts). Een verkeerde key wordt nooit herhaald.
  */
+import { isRetryableAiError, RETRY_DELAY_MS } from './ai-retry.ts';
+
 export interface ChatTurn {
   role: 'system' | 'user' | 'assistant';
   content: string;
@@ -14,9 +20,11 @@ export interface AiResult {
   error?: string;
 }
 
+const sleep = (ms: number): Promise<void> => new Promise((resolve) => setTimeout(resolve, ms));
+
 export async function callAi(
   turns: ChatTurn[],
-  opts: { maxTokens?: number; timeoutMs?: number } = {},
+  opts: { maxTokens?: number; timeoutMs?: number; retry?: number } = {},
 ): Promise<AiResult> {
   const apiKey = Deno.env.get('AI_API_KEY');
   if (!apiKey) {
@@ -25,6 +33,26 @@ export async function callAi(
   const base = Deno.env.get('AI_API_BASE') ?? 'https://api.openai.com/v1';
   const model = Deno.env.get('AI_MODEL') ?? 'gpt-4o-mini';
 
+  const attempts = 1 + Math.max(0, opts.retry ?? 0);
+  let result = await callOnce(apiKey, base, model, turns, opts);
+  for (let attempt = 1; attempt < attempts; attempt++) {
+    if (result.ok || !isRetryableAiError(result.error)) break;
+    // Kort wachten: bij een 429 helpt een seconde vaak al, en de gebruiker
+    // wacht mee. Langer wachten is erger dan een keer terugvallen.
+    console.error(`AI herkansing ${attempt} na ${result.error}`);
+    await sleep(RETRY_DELAY_MS);
+    result = await callOnce(apiKey, base, model, turns, opts);
+  }
+  return result;
+}
+
+async function callOnce(
+  apiKey: string,
+  base: string,
+  model: string,
+  turns: ChatTurn[],
+  opts: { maxTokens?: number; timeoutMs?: number },
+): Promise<AiResult> {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), opts.timeoutMs ?? 25_000);
   try {
@@ -45,7 +73,6 @@ export async function callAi(
       signal: controller.signal,
     });
     if (!res.ok) {
-      const body = await res.text().catch(() => '');
       // Log zonder secrets of gebruikersdata.
       console.error(`AI provider error: status=${res.status}`);
       return { ok: false, content: null, error: `provider_status_${res.status}` };
