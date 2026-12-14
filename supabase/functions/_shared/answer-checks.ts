@@ -3,14 +3,15 @@
  * (scripts/eval-chat.mjs):
  *   A. geen claim dat de database/tabel niets weet terwijl er bronnen zijn;
  *   C. geen oorzaak die door een bevestigde check al afvalt;
- *   E. geen vraag naar een check die de gebruiker al bevestigd heeft.
+ *   E. geen vraag naar een check die de gebruiker al bevestigd heeft;
+ *   D. bij een rekenvraag: noem de berekende waarde letterlijk.
  *
  * De functie gebruikt dit om een fout antwoord één keer opnieuw te laten
  * genereren. Puur TypeScript (geen Deno-globals), dus met jest te testen.
  */
 import type { Finding } from './findings.ts';
 
-export type AnswerProblemCode = 'db_empty' | 'ruled_out' | 'confirmed_question';
+export type AnswerProblemCode = 'db_empty' | 'ruled_out' | 'confirmed_question' | 'calc_missing';
 
 export interface AnswerProblem {
   code: AnswerProblemCode;
@@ -32,6 +33,42 @@ const DISMISSAL =
   /\b(valt af|vallen af|uitgesloten|hoef|hoeft|niet meer|al rond|al aanwezig|al bekend|al gecontroleerd|al gemeten|al gedaan|al getest|is goed|zijn goed|in orde|komt aan|bekend|bevestigd|geen sprake|geen reden|hoeft niet|kan niet meer|is er al|zijn er al|dus dat is|dat klopt)\b/i;
 
 const SENTENCE_SPLIT = /(?<=[.!?])\s+|\n+/;
+
+/** De vraag gaat over de setup of een berekening. */
+const CALC_QUESTION =
+  /sproeier|stationair|naald|clip|carburateur|vertanding|tandwiel|verbruik|liter|kilometerstand|km[\s-]?per[\s-]?week|afstelling|setup|topsnelheid/i;
+
+export function isCalcQuestion(message: string): boolean {
+  return CALC_QUESTION.test(message);
+}
+
+/** Getallen uit een tekst, zonder duizend- en decimaalteken ("4,73" → "473"). */
+function plainNumbers(text: string): string[] {
+  const tokens = String(text).match(/\d+(?:[.,]\d+)*/g) ?? [];
+  return tokens.map((t) => t.replace(/[.,]/g, ''));
+}
+
+/**
+ * Getallen uit één rekenregel die het antwoord moet noemen. Eéncijferige
+ * getallen zonder decimaalteken vallen af: die staan ook in gewone tekst.
+ */
+export function calcAnchors(line: string): string[] {
+  const tokens = String(line).match(/\d+(?:[.,]\d+)*/g) ?? [];
+  return tokens
+    .filter((t) => /[.,]/.test(t) || t.length >= 2)
+    .map((t) => t.replace(/[.,]/g, ''));
+}
+
+/** De eerste getallen van een regel, zoals ze in de prompt staan. */
+function rawNumbers(line: string, max = 3): string {
+  return (String(line).match(/\d+(?:[.,]\d+)*/g) ?? []).slice(0, max).join(', ');
+}
+
+/** Zin met de berekende getallen, als het model ze blijft weglaten. */
+export function calcSentence(lines: string[]): string {
+  if (lines.length === 0) return '';
+  return `Berekend uit je gegevens: ${lines.join(' ')}`;
+}
 
 export function splitSentences(text: string): string[] {
   return String(text)
@@ -65,6 +102,8 @@ export function checkAnswer(args: {
   findings: Finding[];
   /** Records die door die checks afvallen. */
   ruledOut: { problem: string; reason: string }[];
+  /** Rekenregels die bij de vraag passen (leeg = geen rekenvraag). */
+  calcLines?: string[];
 }): AnswerProblem[] {
   const problems: AnswerProblem[] = [];
   const sentences = splitSentences(args.message);
@@ -96,6 +135,22 @@ export function checkAnswer(args: {
     }
   }
 
+  // D. Rekenvraag, maar de berekende waarde staat er niet in. Dan is een eigen
+  // getal van het model niet te onderscheiden van een echt berekend getal.
+  const calcLines = args.calcLines ?? [];
+  if (calcLines.length > 0) {
+    const said = new Set(plainNumbers(args.message));
+    let missing = 0;
+    for (const line of calcLines) {
+      const anchors = calcAnchors(line);
+      if (anchors.length === 0 || anchors.some((a) => said.has(a))) continue;
+      const label = line.split(':')[0]?.trim() || 'berekening';
+      problems.push({ code: 'calc_missing', detail: `${label}: ${rawNumbers(line)}` });
+      missing += 1;
+      if (missing >= 2) break;
+    }
+  }
+
   return problems;
 }
 
@@ -107,6 +162,9 @@ export function correctionPrompt(problems: AnswerProblem[]): string {
     }
     if (p.code === 'ruled_out') {
       return `- Noem deze oorzaak niet meer als mogelijkheid: ${p.detail}.`;
+    }
+    if (p.code === 'calc_missing') {
+      return `- Noem deze berekende getallen letterlijk uit REKENTOOLS: ${p.detail}.`;
     }
     return `- Vraag niet opnieuw naar een check die al bevestigd is: ${p.detail}.`;
   });

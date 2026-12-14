@@ -8,8 +8,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 import { errorJson, json, preflight } from '../_shared/cors.ts';
 import { aiResponseSchema, chatRequestSchema, type AiResponse } from '../_shared/schemas.ts';
 import { callAi } from '../_shared/ai.ts';
-import { checkAnswer, correctionPrompt } from '../_shared/answer-checks.ts';
-import { buildFallbackAnswer } from '../_shared/fallback.ts';
+import { calcSentence, checkAnswer, correctionPrompt, isCalcQuestion } from '../_shared/answer-checks.ts';
+import { buildFallbackAnswer, pickCalculatorLines } from '../_shared/fallback.ts';
 import { buildSystemPrompt, buildUserTurn } from '../_shared/prompt.ts';
 import { buildBlockContext } from '../_shared/blocks.ts';
 import { buildCalculatorBlock } from '../_shared/toolbox.ts';
@@ -281,10 +281,10 @@ Deno.serve(async (req: Request) => {
 
   // Vraagt de gebruiker naar de setup of een berekening, dan moet het antwoord
   // de getallen uit REKENTOOLS noemen in plaats van terug te vragen wat er al staat.
-  const calcQuestion =
-    /sproeier|stationair|naald|clip|carburateur|vertanding|tandwiel|verbruik|liter|kilometerstand|km[\s-]?per[\s-]?week|afstelling|setup|topsnelheid/i.test(
-      message,
-    );
+  const calcQuestion = isCalcQuestion(message);
+  // Alleen de rekenregels die bij de vraag passen: een regel waar niet naar
+  // gevraagd is, leest als ruis en is terecht niet te controleren.
+  const answerCalcLines = calcQuestion ? pickCalculatorLines(calculators.lines, message) : [];
   const calcReminder =
     calcQuestion && calculators.lines.length > 0
       ? 'De vraag gaat over de setup of een berekening. Gebruik de getallen uit REKENTOOLS letterlijk in je antwoord en stel geen vraag over invoer die daar al staat.'
@@ -354,6 +354,7 @@ Deno.serve(async (req: Request) => {
       sourceCount: relevantRows.length,
       findings: promptFindings,
       ruledOut: removed,
+      calcLines: answerCalcLines,
     };
     const firstProblems = checkAnswer({ message: assistantMessage, ...answerArgs });
     if (firstProblems.length > 0) {
@@ -376,6 +377,23 @@ Deno.serve(async (req: Request) => {
           console.error('Tweede AI-antwoord ook afgekeurd:', retryProblems.map((p) => p.code).join(','));
         }
       }
+    }
+  }
+
+  // 7d) Blijft het model de berekende getallen weglaten, dan zet de server ze
+  // er zelf bij. Zo staat er nooit een eigen getal waar een berekend getal
+  // hoort, en blijft de sluitcheck de laatste regel.
+  if (assistantMessage && answerCalcLines.length > 0) {
+    const stillMissing = checkAnswer({
+      message: assistantMessage,
+      sourceCount: relevantRows.length,
+      findings: promptFindings,
+      ruledOut: removed,
+      calcLines: answerCalcLines,
+    }).some((p) => p.code === 'calc_missing');
+    if (stillMissing) {
+      console.error('AI-antwoord zonder berekende getallen, getallen toegevoegd');
+      assistantMessage = `${calcSentence(answerCalcLines)}\n\n${assistantMessage}`;
     }
   }
 
