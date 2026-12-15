@@ -1,12 +1,14 @@
 /**
- * FIX50 design system — Stitch: koolzwart met neutrale zinc-grijstinten,
- * racing-oranje #FF6B00 als enige accentkleur.
- * Typografie: Space Grotesk (display, cijfers) + Inter (body).
- * Kleur is semantisch: oranje = interactie/accent, rood/groen/geel alléén status.
+ * FIX50 design system — overgenomen uit het ontwerp (FIX50 — Ontwerp, 15 dec 2026).
+ * Kleuren, maten, radii en schaduwen komen uit de ontwerpbestanden.
+ *
+ * Achtergrond: koolzwart (#0E0F11) met een warme gloed bovenaan (#2E1C0F).
+ * Accent: oranje #F97316 → #EA580C. Status: groen #4FD18B, geel #F5B74A, rood #FF6B6B.
+ * Typografie: Inter (400/500/600/700).
  */
 export const fonts = {
-  display: 'SpaceGrotesk_600SemiBold',
-  displayBold: 'SpaceGrotesk_700Bold',
+  display: 'Inter_700Bold',
+  displayBold: 'Inter_700Bold',
   body: 'Inter_400Regular',
   bodyMedium: 'Inter_500Medium',
   bodySemiBold: 'Inter_600SemiBold',
@@ -14,35 +16,37 @@ export const fonts = {
 } as const;
 
 export const colors = {
-  background: '#0C0D0F',
-  /** Iets lichtere bovenrand van het scherm — diepte zonder gradient-dependency. */
-  backgroundTop: '#101216',
-  surface: '#121417',
-  surfaceAlt: '#17191E',
-  surfaceHigh: '#1D2026',
-  border: '#252830',
-  borderSoft: '#1F2228',
-  /** 1px lichtrand bovenaan kaarten — de glans van het donkere oppervlak. */
+  background: '#0E0F11',
+  /** Warme gloed bovenaan het scherm (ontwerp: #2E1C0F → #0E0F11). */
+  backgroundTop: '#2E1C0F',
+  surface: '#15171B',
+  surfaceAlt: '#1E2126',
+  surfaceHigh: '#24272C',
+  cardTop: '#1E2126',
+  cardBottom: '#15171B',
+  heroTop: '#2B2F36',
+  heroBottom: '#1F2227',
+  border: '#2A2D33',
+  borderSoft: '#24272C',
+  /** 1px lichtrand bovenaan kaarten. */
   hairline: 'rgba(255,255,255,0.06)',
-  text: '#E6E8EB',
-  textMuted: '#9BA1AB',
-  /** Iets lichter dan voorheen: kleine tekst haalt nu ruim 4,5:1 op de achtergrond. */
-  textSubtle: '#8A92A0',
-  primary: '#FF6B00',
-  primaryLight: '#FF7A00',
-  primaryDim: '#D65900',
-  /** Donkeroranje voor het einde van accentvlakken. */
-  primaryDeep: '#B84A00',
-  primarySubtle: 'rgba(255,107,0,0.12)',
-  primaryBorder: 'rgba(255,107,0,0.35)',
-  onPrimary: '#0C0D0F',
-  danger: '#EF4444',
+  text: '#F3F1EC',
+  textMuted: '#A4A8B0',
+  textSubtle: '#8B919C',
+  primary: '#F97316',
+  primaryLight: '#FB923C',
+  primaryDim: '#EA580C',
+  primaryDeep: '#C2410C',
+  primarySubtle: 'rgba(249,115,22,0.12)',
+  primaryBorder: 'rgba(249,115,22,0.35)',
+  /** Tekst op oranje knoppen (ontwerp: #111). */
+  onPrimary: '#111111',
+  danger: '#FF6B6B',
   dangerDim: '#7F1D1D',
-  success: '#22C55E',
-  /** Groen dat alleen status draagt (op schema), nooit een actie. */
-  successSubtle: 'rgba(34,197,94,0.12)',
-  successBorder: 'rgba(34,197,94,0.32)',
-  warning: '#FACC15',
+  success: '#4FD18B',
+  successSubtle: 'rgba(79,209,139,0.12)',
+  successBorder: 'rgba(79,209,139,0.32)',
+  warning: '#F5B74A',
   info: '#38BDF8',
   overlay: 'rgba(0,0,0,0.6)',
 } as const;
@@ -52,47 +56,44 @@ export const spacing = {
   s: 8,
   m: 12,
   l: 16,
-  xl: 24,
+  xl: 20,
   xxl: 32,
 } as const;
 
 /** Vaste schermrand en kaartpadding, zodat elk scherm hetzelfde ritme heeft. */
 export const layout = {
   screenPadding: 20,
-  cardPadding: 18,
+  cardPadding: 16,
   maxWidth: 720,
 } as const;
 
 export const typography = {
   title: {
     fontFamily: fonts.displayBold,
-    fontSize: 26,
+    fontSize: 28,
     fontWeight: '700' as const,
     color: colors.text,
-    letterSpacing: -0.6,
+    letterSpacing: -0.5,
   },
-  /**
-   * Grote schermkoppen zoals in het ontwerp: fors, strak op elkaar en met
-   * weinig letterspatiëring. Eén zoomniveau boven de rest van het scherm.
-   */
+  /** Grote schermkop uit het ontwerp: 28px, dik, strak. */
   pageTitle: {
     fontFamily: fonts.displayBold,
-    fontSize: 31,
+    fontSize: 28,
     fontWeight: '700' as const,
     color: colors.text,
-    letterSpacing: -0.9,
-    lineHeight: 35,
+    letterSpacing: -0.5,
+    lineHeight: 34,
   },
   /** Groot scherm- of hero-cijfer. */
   hero: {
     fontFamily: fonts.displayBold,
-    fontSize: 34,
+    fontSize: 32,
     fontWeight: '700' as const,
     color: colors.text,
-    letterSpacing: -0.9,
+    letterSpacing: -1,
   },
   heading: {
-    fontFamily: fonts.display,
+    fontFamily: fonts.bodySemiBold,
     fontSize: 19,
     fontWeight: '600' as const,
     color: colors.text,
@@ -100,7 +101,7 @@ export const typography = {
   },
   subheading: {
     fontFamily: fonts.bodySemiBold,
-    fontSize: 15.5,
+    fontSize: 16,
     fontWeight: '600' as const,
     color: colors.text,
   },
@@ -118,32 +119,32 @@ export const typography = {
   },
   metric: {
     fontFamily: fonts.displayBold,
-    fontSize: 40,
+    fontSize: 38,
     fontWeight: '700' as const,
     color: colors.text,
-    letterSpacing: -0.5,
+    letterSpacing: -1,
   },
-  /** Kleine uppercase labels boven secties en stats (Stitch-signatuur). */
+  /** Kleine uppercase labels boven secties. */
   eyebrow: {
-    fontFamily: fonts.display,
-    fontSize: 12.5,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
     fontWeight: '600' as const,
     color: colors.textMuted,
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     textTransform: 'uppercase' as const,
   },
   eyebrowBrand: {
-    fontFamily: fonts.display,
-    fontSize: 12.5,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 12,
     fontWeight: '600' as const,
     color: colors.primary,
-    letterSpacing: 1,
+    letterSpacing: 0.8,
     textTransform: 'uppercase' as const,
   },
-  /** Cijfers in tiles en readouts — display-font, strak getracked. */
+  /** Cijfers in tiles en readouts. */
   stat: {
     fontFamily: fonts.displayBold,
-    fontSize: 24,
+    fontSize: 22,
     fontWeight: '700' as const,
     color: colors.text,
     letterSpacing: -0.3,
@@ -151,10 +152,9 @@ export const typography = {
 } as const;
 
 export const radii = {
-  s: 8,
+  s: 10,
   m: 14,
-  /** Kaarten: ruimer afgerond dan knoppen — rustiger beeld. */
-  l: 20,
+  l: 22,
   xl: 26,
   pill: 999,
 } as const;
@@ -162,17 +162,17 @@ export const radii = {
 export const shadows = {
   card: {
     shadowColor: '#000',
-    shadowOpacity: 0.38,
-    shadowRadius: 12,
-    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 28,
+    shadowOffset: { width: 0, height: 12 },
     elevation: 4,
   },
-  /** Zachte oranje gloed onder primaire acties. */
+  /** Oranje gloed onder primaire acties (ontwerp: 0 8px 24px rgba(249,115,22,.35)). */
   glow: {
-    shadowColor: '#FF6B00',
-    shadowOpacity: 0.32,
-    shadowRadius: 14,
-    shadowOffset: { width: 0, height: 4 },
+    shadowColor: '#F97316',
+    shadowOpacity: 0.35,
+    shadowRadius: 24,
+    shadowOffset: { width: 0, height: 8 },
     elevation: 6,
   },
 } as const;

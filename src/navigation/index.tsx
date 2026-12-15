@@ -108,17 +108,16 @@ function MainTabs() {
         tabBarStyle: {
           backgroundColor: colors.surface,
           borderTopColor: colors.borderSoft,
-          height: 66,
-          paddingBottom: 8,
+          height: 84,
+          paddingBottom: 12,
           paddingTop: 8,
         },
         tabBarActiveTintColor: colors.primary,
-        tabBarInactiveTintColor: colors.textSubtle,
+        tabBarInactiveTintColor: colors.textMuted,
         tabBarLabelStyle: {
-          fontFamily: fonts.display,
-          fontSize: 10.5,
+          fontFamily: fonts.bodySemiBold,
+          fontSize: 12,
           fontWeight: '600',
-          letterSpacing: 0.3,
         },
         tabBarItemStyle: { paddingVertical: 0 },
         tabBarIcon: ({ focused, color }) => {
@@ -190,12 +189,8 @@ export default function AppNavigator() {
         {!session ? (
           <>
             <Stack.Screen name="Auth" component={LoginScreen} options={{ headerShown: false }} />
-            <Stack.Screen name="Register" component={RegisterScreen} options={{ title: 'Account aanmaken' }} />
-            <Stack.Screen
-              name="ForgotPassword"
-              component={ForgotPasswordScreen}
-              options={{ title: 'Wachtwoord vergeten' }}
-            />
+            <Stack.Screen name="Register" component={RegisterScreen} options={{ title: '' }} />
+            <Stack.Screen name="ForgotPassword" component={ForgotPasswordScreen} options={{ title: '' }} />
           </>
         ) : needsOnboarding ? (
           <Stack.Screen name="Onboarding" component={OnboardingScreen} options={{ headerShown: false }} />

@@ -1,14 +1,12 @@
-/** Inlogscherm — eerste scherm voor nieuwe gebruikers. */
+/** Inloggen — ontwerp "FIX50 — Ontwerp": Welkom terug, e-mail, wachtwoord, Google. */
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { Button, Card, ErrorText, Eyebrow, IconTile, Input } from '@/components/ui';
-import { MotoIcon } from '@/components/icons';
+import { PrimaryButton, FieldInput, LinkButton, ErrorText } from '@/features/auth/auth-ui';
 import { useAuth } from '@/hooks/useAuth';
-import { APP_TAGLINE } from '@/constants/branding';
-import { colors, fonts, spacing } from '@/theme';
+import { colors, fonts, layout, spacing } from '@/theme';
 import type { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
@@ -51,68 +49,58 @@ export default function LoginScreen({ navigation }: Props) {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <View style={styles.brandBlock}>
-            <IconTile tone="primary" size={62} radius={20} style={styles.logoMark}>
-              <MotoIcon size={30} color={colors.primary} />
-            </IconTile>
-            <Text style={styles.logo}>
-              FIX<Text style={styles.logoAccent}>50</Text>
-            </Text>
-            <Text style={styles.tagline}>{APP_TAGLINE}</Text>
+          <View>
+            <Text style={styles.title}>Welkom terug</Text>
+            <Text style={styles.sub}>Log in om je scooter te beheren.</Text>
           </View>
-
-          <Card style={styles.card}>
-            <Eyebrow style={{ marginBottom: spacing.l }}>Welkom terug</Eyebrow>
-            <Button
-              label="Doorgaan met Google"
-              variant="secondary"
-              onPress={handleGoogle}
-              loading={googleBusy}
-              disabled={busy}
-            />
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>of met je e-mailadres</Text>
-              <View style={styles.dividerLine} />
-            </View>
-            <Input
-              label="E-mailadres"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="email"
-              placeholder="jij@voorbeeld.nl"
-            />
-            <Input
-              label="Wachtwoord"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="password"
-              placeholder="••••••••"
-            />
-            {error ? <ErrorText>{error}</ErrorText> : null}
-            <Button
-              label="Inloggen"
-              onPress={handleLogin}
-              loading={busy}
-              disabled={googleBusy}
-              style={{ marginTop: spacing.s }}
-            />
-            <Button
-              label="Account aanmaken"
-              variant="secondary"
+          <View style={{ height: 8 }} />
+          <FieldInput
+            label="E-mailadres"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            autoComplete="email"
+            placeholder="jij@voorbeeld.nl"
+          />
+          <FieldInput
+            label="Wachtwoord"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="password"
+            placeholder="••••••••"
+          />
+          <LinkButton label="Wachtwoord vergeten?" onPress={() => navigation.navigate('ForgotPassword')} />
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <PrimaryButton
+            label="Inloggen"
+            onPress={handleLogin}
+            loading={busy}
+            disabled={googleBusy}
+          />
+          <Text style={styles.or}>of</Text>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Doorgaan met Google"
+            onPress={handleGoogle}
+            disabled={busy || googleBusy}
+            style={({ pressed }) => [styles.googleBtn, pressed && { opacity: 0.8 }]}
+          >
+            <Text style={styles.googleLabel}>{googleBusy ? 'Bezig…' : 'Doorgaan met Google'}</Text>
+          </Pressable>
+          <View style={{ flex: 1 }} />
+          <Text style={styles.footer}>
+            Nog geen account?{' '}
+            <Text
+              accessibilityRole="link"
               onPress={() => navigation.navigate('Register')}
-              style={{ marginTop: spacing.s }}
-            />
-            <Button
-              label="Wachtwoord vergeten?"
-              variant="ghost"
-              onPress={() => navigation.navigate('ForgotPassword')}
-            />
-          </Card>
+              style={styles.footerLink}
+            >
+              Registreren
+            </Text>
+          </Text>
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -122,38 +110,33 @@ export default function LoginScreen({ navigation }: Props) {
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
   content: {
-    padding: spacing.xl,
-    justifyContent: 'center',
     flexGrow: 1,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: 28,
+    paddingBottom: spacing.l,
+    gap: 12,
     width: '100%',
     maxWidth: 460,
     alignSelf: 'center',
   },
-  brandBlock: { alignItems: 'center', marginBottom: spacing.xxl },
-  logoMark: { marginBottom: spacing.l },
-  logo: {
-    fontFamily: fonts.displayBold,
-    fontSize: 36,
+  title: {
+    fontSize: 28,
     fontWeight: '700',
+    letterSpacing: -0.5,
     color: colors.text,
-    letterSpacing: -1,
+    fontFamily: fonts.displayBold,
   },
-  logoAccent: { color: colors.primary },
-  tagline: {
-    color: colors.textMuted,
-    marginTop: spacing.xs,
-    fontSize: 14,
-    fontFamily: fonts.body,
-    textAlign: 'center',
-    lineHeight: 20,
+  sub: { fontSize: 14, color: colors.textMuted, marginTop: 4, lineHeight: 20, fontFamily: fonts.body },
+  or: { textAlign: 'center', fontSize: 13, color: colors.textMuted, fontFamily: fonts.body },
+  googleBtn: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
   },
-  card: { padding: spacing.xl },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.l },
-  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  dividerText: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    marginHorizontal: spacing.s,
-  },
+  googleLabel: { color: colors.text, fontSize: 16, fontWeight: '600', fontFamily: fonts.bodySemiBold },
+  footer: { textAlign: 'center', fontSize: 14, color: colors.textMuted, fontFamily: fonts.body },
+  footerLink: { color: colors.primary, fontWeight: '600', fontFamily: fonts.bodySemiBold },
 });

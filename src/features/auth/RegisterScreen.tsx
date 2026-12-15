@@ -1,12 +1,12 @@
-/** Registratiescherm — naam, e-mail en wachtwoord. E-mail is verplicht. */
+/** Account maken — ontwerp "FIX50 — Ontwerp": e-mail, gebruikersnaam, wachtwoord, Google. */
 import React, { useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
-import { Button, Card, ErrorText, Input } from '@/components/ui';
+import { PrimaryButton, FieldInput, ErrorText } from '@/features/auth/auth-ui';
 import { useAuth } from '@/hooks/useAuth';
-import { colors, fonts, spacing } from '@/theme';
+import { colors, fonts, layout, spacing } from '@/theme';
 import type { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>;
@@ -36,15 +36,15 @@ export default function RegisterScreen({ navigation }: Props) {
   async function handleRegister() {
     setError(null);
     if (displayName.trim().length < 2) {
-      setError('Vul je naam in.');
+      setError('Vul je gebruikersnaam in.');
       return;
     }
     if (!email.trim().includes('@')) {
-      setError('Vul een geldig e-mailadres in (bijv. jij@gmail.com).');
+      setError('Vul een geldig e-mailadres in (bijv. jij@voorbeeld.nl).');
       return;
     }
-    if (password.length < 6) {
-      setError('Gebruik minimaal 6 tekens voor je wachtwoord.');
+    if (password.length < 8) {
+      setError('Gebruik minimaal 8 tekens voor je wachtwoord.');
       return;
     }
     setBusy(true);
@@ -63,48 +63,58 @@ export default function RegisterScreen({ navigation }: Props) {
     <SafeAreaView style={styles.safe}>
       <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={{ flex: 1 }}>
         <ScrollView contentContainerStyle={styles.content} keyboardShouldPersistTaps="handled">
-          <Card>
-            {/* Zelfde ingang als op het inlogscherm: nieuwe gebruikers hoeven
-                niet eerst terug naar "Inloggen" om met Google te starten. */}
-            <Button
-              label="Doorgaan met Google"
-              variant="secondary"
-              onPress={handleGoogle}
-              loading={googleBusy}
-              disabled={busy}
-            />
-            <View style={styles.divider}>
-              <View style={styles.dividerLine} />
-              <Text style={styles.dividerText}>of met je e-mailadres</Text>
-              <View style={styles.dividerLine} />
-            </View>
-            <Input label="Je naam" value={displayName} onChangeText={setDisplayName} placeholder="Bijv. Sven" autoComplete="name" />
-            <Input
-              label="E-mailadres"
-              value={email}
-              onChangeText={setEmail}
-              autoCapitalize="none"
-              autoCorrect={false}
-              keyboardType="email-address"
-              autoComplete="email"
-              placeholder="jij@voorbeeld.nl"
-            />
-            <Input
-              label="Wachtwoord (min. 6 tekens)"
-              value={password}
-              onChangeText={setPassword}
-              secureTextEntry
-              autoComplete="new-password"
-            />
-            {error ? <ErrorText>{error}</ErrorText> : null}
-            <Button
-              label="Account aanmaken"
-              onPress={handleRegister}
-              loading={busy}
-              disabled={googleBusy}
-              style={{ marginTop: spacing.s }}
-            />
-          </Card>
+          <View>
+            <Text style={styles.title}>Account maken</Text>
+            <Text style={styles.sub}>Gratis, met e-mail of Google.</Text>
+          </View>
+          <FieldInput
+            label="E-mail"
+            value={email}
+            onChangeText={setEmail}
+            autoCapitalize="none"
+            autoCorrect={false}
+            keyboardType="email-address"
+            autoComplete="email"
+            placeholder="jij@voorbeeld.nl"
+          />
+          <FieldInput
+            label="Gebruikersnaam"
+            value={displayName}
+            onChangeText={setDisplayName}
+            placeholder="scooterrijder"
+            autoComplete="username"
+          />
+          <FieldInput
+            label="Wachtwoord"
+            value={password}
+            onChangeText={setPassword}
+            secureTextEntry
+            autoComplete="new-password"
+            placeholder="Minimaal 8 tekens"
+          />
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Doorgaan met Google"
+            onPress={handleGoogle}
+            disabled={busy || googleBusy}
+            style={({ pressed }) => [styles.googleBtn, pressed && { opacity: 0.8 }]}
+          >
+            <Text style={styles.googleLabel}>{googleBusy ? 'Bezig…' : 'Doorgaan met Google'}</Text>
+          </Pressable>
+          <Text style={styles.privacy}>
+            Door te registreren ga je akkoord met het{' '}
+            <Text
+              accessibilityRole="link"
+              onPress={() => navigation.navigate('Auth')}
+              style={styles.privacyLink}
+            >
+              privacybeleid
+            </Text>
+            .
+          </Text>
+          {error ? <ErrorText>{error}</ErrorText> : null}
+          <View style={{ flex: 1 }} />
+          <PrimaryButton label="Registreren" onPress={handleRegister} loading={busy} disabled={googleBusy} />
         </ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -113,13 +123,33 @@ export default function RegisterScreen({ navigation }: Props) {
 
 const styles = StyleSheet.create({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.xl, justifyContent: 'center', flexGrow: 1 },
-  divider: { flexDirection: 'row', alignItems: 'center', marginVertical: spacing.l },
-  dividerLine: { flex: 1, height: StyleSheet.hairlineWidth, backgroundColor: colors.border },
-  dividerText: {
-    color: colors.textMuted,
-    fontFamily: fonts.body,
-    fontSize: 12,
-    marginHorizontal: spacing.s,
+  content: {
+    flexGrow: 1,
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: 28,
+    paddingBottom: spacing.l,
+    gap: 12,
+    width: '100%',
+    maxWidth: 460,
+    alignSelf: 'center',
   },
+  title: {
+    fontSize: 28,
+    fontWeight: '700',
+    letterSpacing: -0.5,
+    color: colors.text,
+    fontFamily: fonts.displayBold,
+  },
+  sub: { fontSize: 14, color: colors.textMuted, marginTop: 4, lineHeight: 20, fontFamily: fonts.body },
+  googleBtn: {
+    height: 52,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.border,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  googleLabel: { color: colors.text, fontSize: 16, fontWeight: '600', fontFamily: fonts.bodySemiBold },
+  privacy: { fontSize: 12, color: colors.textMuted, lineHeight: 17, fontFamily: fonts.body },
+  privacyLink: { color: colors.primary, fontFamily: fonts.bodySemiBold },
 });
