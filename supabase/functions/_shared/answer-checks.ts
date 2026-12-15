@@ -64,10 +64,60 @@ function rawNumbers(line: string, max = 3): string {
   return (String(line).match(/\d+(?:[.,]\d+)*/g) ?? []).slice(0, max).join(', ');
 }
 
+/** Eerste zin van een regel, zodat een onbekende regel kort blijft. */
+function firstSentence(text: string): string {
+  return (text.split(/(?<=\.)\s+/)[0] ?? text).trim();
+}
+
+/**
+ * Korte leesbare kern van één rekenregel: alleen de berekende getallen, zonder
+ * de gemonteerde waarden, aannames en toelichting die in de prompt staan.
+ * Geeft '' terug als de regel geen berekening bevat.
+ */
+function shortCalcLine(line: string): string {
+  const text = String(line).trim();
+  const lower = text.toLowerCase();
+  if (/geen (advies|berekening)/i.test(text)) return '';
+
+  if (lower.startsWith('sproeier')) {
+    const advice = text.match(
+      /Startadvies[^:]*:\s*(\d+(?:[.,]\d+)?)\s*[–-]\s*(\d+(?:[.,]\d+)?)\s*\(midden\s*(\d+(?:[.,]\d+)?)\)/i,
+    );
+    if (advice) return `hoofdsproeier ${advice[1]}–${advice[2]}, midden ${advice[3]}`;
+  }
+
+  if (lower.startsWith('vertanding')) {
+    const ratio = text.match(/verhouding\s*(\d+(?:[.,]\d+)?)/i);
+    const teeth = text.match(/(\d+)\s*tanden voor,\s*(\d+)\s*achter/i);
+    if (ratio) {
+      return teeth
+        ? `verhouding ${ratio[1]} bij ${teeth[1]}/${teeth[2]}`
+        : `verhouding ${ratio[1]}`;
+    }
+  }
+
+  if (lower.startsWith('verbruik')) {
+    const avg = text.match(/1 op\s*([\d.,]+)/i);
+    const count = text.match(/over\s*(\d+)\s*tankbeurten/i);
+    if (avg) return count ? `1 op ${avg[1]} over ${count[1]} tankbeurten` : `1 op ${avg[1]}`;
+  }
+
+  if (lower.startsWith('kilometerstand')) {
+    const estimated = text.match(/schatting nu\s*([\d.]+)\s*km/i);
+    const added = text.match(/\(\+([\d.]+)\s*km\)/i);
+    if (estimated) return added ? `schatting nu ${estimated[1]} km (+${added[1]} km)` : `schatting nu ${estimated[1]} km`;
+    const km = text.match(/([\d.]+)\s*km\b/);
+    if (km) return `${km[1]} km`;
+  }
+
+  return firstSentence(text).replace(/\.$/, '');
+}
+
 /** Zin met de berekende getallen, als het model ze blijft weglaten. */
 export function calcSentence(lines: string[]): string {
-  if (lines.length === 0) return '';
-  return `Berekend uit je gegevens: ${lines.join(' ')}`;
+  const parts = lines.map(shortCalcLine).filter(Boolean);
+  if (parts.length === 0) return '';
+  return `Berekend uit je gegevens: ${parts.join('; ')}.`;
 }
 
 export function splitSentences(text: string): string[] {

@@ -124,10 +124,43 @@ describe('berekende getallen', () => {
     expect(problems).toEqual([]);
   });
 
-  test('de noodzin met de getallen is vast en kort', () => {
-    expect(calcSentence([VERTANDING])).toContain('4,73');
-    expect(calcSentence([VERTANDING]).startsWith('Berekend uit je gegevens:')).toBe(true);
+  test('de noodzin noemt alleen de berekende getallen, kort en leesbaar', () => {
+    expect(calcSentence([VERTANDING])).toBe(
+      'Berekend uit je gegevens: verhouding 4,73 bij 11/52.',
+    );
+    expect(calcSentence([SPROEIER])).toBe(
+      'Berekend uit je gegevens: hoofdsproeier 86–92, midden 89.',
+    );
+    expect(calcSentence([VERTANDING])).not.toContain('Aanname');
+    expect(calcSentence([SPROEIER])).not.toContain('powerband');
     expect(calcSentence([])).toBe('');
+  });
+
+  test('de noodzin zet de kern van elke rekenregel in één zin', () => {
+    const verbruik =
+      'Verbruik: gemiddeld 1 op 26,1 (3,8 L/100km) over 6 tankbeurten. Laatste meting: 1 op 25,4.';
+    const km =
+      'Kilometerstand: 12000 km, 3 dagen geleden bijgewerkt. Bij 120,0 km/week is de schatting nu 12360 km (+360 km).';
+    expect(calcSentence([verbruik, km])).toBe(
+      'Berekend uit je gegevens: 1 op 26,1 over 6 tankbeurten; schatting nu 12360 km (+360 km).',
+    );
+    expect(calcSentence([SPROEIER, VERTANDING, verbruik])).toBe(
+      'Berekend uit je gegevens: hoofdsproeier 86–92, midden 89; verhouding 4,73 bij 11/52; 1 op 26,1 over 6 tankbeurten.',
+    );
+  });
+
+  test('de noodzin slaat een regel zonder berekening over', () => {
+    expect(
+      calcSentence([
+        'Sproeier/carburateur: geen advies berekend — cilinderinhoud of carburateurmaat ontbreekt in de setup.',
+        VERTANDING,
+      ]),
+    ).toBe('Berekend uit je gegevens: verhouding 4,73 bij 11/52.');
+    expect(
+      calcSentence([
+        'Verbruik: nog geen berekening — er zijn minstens 2 tankbeurten met oplopende kilometerstand nodig (nu 1).',
+      ]),
+    ).toBe('');
   });
 });
 
