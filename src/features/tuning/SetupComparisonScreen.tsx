@@ -12,7 +12,7 @@ import { applyCalibration, calibrateModel } from '@/lib/model-calibration';
 import * as perfService from '@/services/performance';
 import { useScooters } from '@/hooks/useScooters';
 import * as tuningService from '@/services/tuning';
-import { colors, fonts, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing } from '@/theme';
 import type { PerformanceRun, TuningSetup } from '@/types';
 
 type Nav = AppNav;
@@ -306,7 +306,7 @@ export default function SetupComparisonScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   pickersRow: { flexDirection: 'row', gap: spacing.l },
@@ -323,7 +323,7 @@ const styles = StyleSheet.create({
   hint: { color: colors.textMuted, textAlign: 'center', marginTop: spacing.l },
   divider: { height: 1, backgroundColor: colors.borderSoft, marginTop: spacing.m, marginBottom: spacing.s },
   predCard: { marginBottom: spacing.m },
-  predTitle: { color: colors.text, fontSize: 15, fontWeight: '800', fontFamily: fonts.display, textTransform: 'uppercase' },
+  predTitle: { color: colors.text, fontSize: 15, fontWeight: '700', fontFamily: fonts.display, textTransform: 'uppercase' },
   predSub: { color: colors.textMuted, fontSize: 12, marginTop: 2 },
   predHeadRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.m },
   predRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs },
@@ -332,11 +332,11 @@ const styles = StyleSheet.create({
   predVal: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '700', textAlign: 'center', fontFamily: fonts.display },
   predWin: { color: colors.success },
   predVerdictRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, marginTop: spacing.s },
-  predWinner: { color: colors.text, fontSize: 15, fontWeight: '800', fontFamily: fonts.display, flexShrink: 1 },
+  predWinner: { color: colors.text, fontSize: 15, fontWeight: '700', fontFamily: fonts.display, flexShrink: 1 },
   predNote: { color: colors.textSubtle, fontSize: 11, marginTop: spacing.s, lineHeight: 16 },
   calibRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.m },
   calibSetupRow: { marginTop: spacing.m },
   calibSetupName: { color: colors.text, fontSize: 14, fontWeight: '700' },
   calibLine: { color: colors.textMuted, fontSize: 12.5, marginTop: 2 },
   calibMeasured: { color: colors.success, fontWeight: '600' },
-});
+}));

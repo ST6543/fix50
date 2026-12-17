@@ -19,7 +19,7 @@ import React from 'react';
 import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import Svg, { Circle, Ellipse, G, Line, Path, Rect, Text as SvgText } from 'react-native-svg';
 
-import { colors } from '@/theme';
+import { createThemedStyles, colors } from '@/theme';
 import { CARB_PARTS, isPartActiveAt, clampThrottle, type CarbPartId } from '@/lib/carb-diagram';
 
 const W = 340;
@@ -56,12 +56,12 @@ export function CarbDiagram({
     const active = isPartActiveAt(part, t);
     const isSelected = selected === id;
     if (isSelected) {
-      return { stroke: colors.primary, strokeWidth: 2.6, fill: 'rgba(255,107,0,0.30)', opacity: 1, on: true };
+      return { stroke: colors.primary, strokeWidth: 2.6, fill: 'rgba(249,115,22,0.30)', opacity: 1, on: true };
     }
     if (active) {
-      return { stroke: 'rgba(255,107,0,0.75)', strokeWidth: 2, fill: 'rgba(255,107,0,0.16)', opacity: 1, on: true };
+      return { stroke: 'rgba(249,115,22,0.75)', strokeWidth: 2, fill: 'rgba(249,115,22,0.16)', opacity: 1, on: true };
     }
-    return { stroke: colors.border, strokeWidth: 1.6, fill: '#1A1D22', opacity: 0.7, on: false };
+    return { stroke: colors.border, strokeWidth: 1.6, fill: colors.surfaceAlt, opacity: 0.7, on: false };
   };
 
   /**
@@ -374,11 +374,11 @@ export function CarbDiagram({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   wrap: { flex: 1 },
   // Vult de kaart zodat de SVG zijn 100% hoogte houdt.
   svgWrap: { flex: 1 },
   hit: { position: 'absolute' },
-});
+}));
 
 export default CarbDiagram;

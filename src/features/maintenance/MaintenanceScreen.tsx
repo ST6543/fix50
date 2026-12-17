@@ -10,8 +10,6 @@ import {
   Button,
   Card,
   EmptyState,
-  PageHeadline,
-  Ring,
   SectionTitle,
   SkeletonScreen,
 } from '@/components/ui';
@@ -22,17 +20,38 @@ import { useMaintenanceData } from '@/hooks/useAppData';
 import {
   buildMaintenancePlan,
   groupPlan,
-  planDueLong,
   planDueShort,
   summarizePlan,
+  type PlanEntry,
 } from '@/lib/maintenance-plan';
 import { dismissReminder } from '@/services/maintenance';
 import { syncLocalMaintenanceReminders } from '@/services/notifications';
 import { highestDoneKm, isBelowLastService } from '@/lib/km-history';
 import { formatKm } from '@/lib/format';
-import { colors, fonts, radii, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, radii, shadows, spacing } from '@/theme';
 
 type Nav = AppNav;
+
+/** Korte statusregel op de taakkaart: "Te laat", "Over 2 weken", "Over 9 weken". */
+function taskStatusLabel(entry: PlanEntry): string {
+  if (entry.status === 'te laat') return 'Te laat';
+  if (entry.daysLeft !== null && entry.daysLeft > 0) {
+    const weeks = Math.max(1, Math.round(entry.daysLeft / 7));
+    return `Over ${weeks} ${weeks === 1 ? 'week' : 'weken'}`;
+  }
+  if (entry.remainingKm !== null && entry.remainingKm > 0) {
+    return `Nog ${formatKm(entry.remainingKm)}`;
+  }
+  return planDueShort(entry);
+}
+
+function taskTone(entry: PlanEntry): string {
+  return entry.status === 'te laat'
+    ? colors.danger
+    : entry.status === 'binnenkort'
+      ? colors.warning
+      : colors.success;
+}
 
 export default function MaintenanceScreen({ embedded = false }: { embedded?: boolean }) {
   const navigation = useNavigation<Nav>();
@@ -85,30 +104,9 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
   /** Laatste beurt met een stand: een lagere km maakt het plan onbetrouwbaar. */
   const lastDoneKm = useMemo(() => highestDoneKm(schedules), [schedules]);
   const kmBehind = isBelowLastService(km, lastDoneKm);
-  const laterCount = groups.find((group) => group.key === 'gepland')?.entries.length ?? 0;
   const planningFromNow = plan.filter((entry) => entry.basis === 'vanaf nu').length;
   const visibleGroups = showAll ? groups : groups.filter((group) => group.key !== 'gepland');
-
-  // Kop van de hero: hoeveel taken zijn op orde, en wat vraagt nu aandacht.
-  // Zelfde waarheid als de lijst eronder — geen eigen berekening van urgentie.
-  const onTrackCount = Math.max(0, summary.total - summary.overdue - summary.soon);
-  const progressOnTrack = summary.total > 0 ? onTrackCount / summary.total : 0;
-  const statusTone =
-    summary.overdue > 0 ? colors.danger : summary.soon > 0 ? colors.warning : colors.success;
-  const statusLabel =
-    summary.overdue > 0 ? 'Actie nodig' : summary.soon > 0 ? 'Binnenkort' : 'Op schema';
-  const statusTitle =
-    summary.overdue > 0
-      ? `${summary.overdue} ${summary.overdue === 1 ? 'taak' : 'taken'} te laat`
-      : summary.soon > 0
-        ? `${summary.soon} ${summary.soon === 1 ? 'taak' : 'taken'} binnenkort`
-        : 'Alles op schema';
-  const statusSub =
-    summary.overdue > 0
-      ? 'Over datum of kilometerstand — pak deze eerst aan.'
-      : summary.soon > 0
-        ? 'Je hebt nog even, maar wacht niet te lang.'
-        : 'Geen achterstallige taken.';
+  const topEntries = plan.slice(0, 3);
 
   async function handleDismiss(id: string, status: 'afgerond' | 'genegeerd') {
     await dismissReminder(id, status).catch(() => undefined);
@@ -162,62 +160,59 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
     );
   }
 
+  const subtitle = kmIsEstimated
+    ? `Geschat op ${formatKm(km)}, gebaseerd op je gebruik per week`
+    : `${formatKm(km)} · ${fuelSystem}`;
+
   return (
-    <SafeAreaView style={styles.safe} edges={embedded ? [] : ['top']}>
-      <ScrollView contentContainerStyle={styles.content}>
-        <PageHeadline
-          eyebrow="Onderhoudsplan"
-          title={activeScooter.name}
-          sub={`${fuelSystem} · ${formatKm(km)}${kmIsEstimated ? ' (geschat)' : ''}`}
-          right={
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Kilometerstand bijwerken"
-              onPress={() => navigation.navigate('EditScooter', { scooterId: activeScooter.id })}
-              style={({ pressed }) => [styles.kmAction, pressed && { opacity: 0.7 }]}
-            >
-              <Text style={styles.kmActionLabel}>Bijwerken</Text>
-            </Pressable>
-          }
-        />
+    <SafeAreaView style={styles.safe} edges={embedded ? [] : ['top', 'bottom']}>
+      <ScrollView contentContainerStyle={[styles.content, !embedded && styles.contentStandalone]}>
+        <View>
+          <Text style={styles.title}>Onderhoud</Text>
+          <Text style={styles.subtitle}>{subtitle}</Text>
+        </View>
 
-        <Card style={styles.hero}>
-          <View style={styles.ringRow}>
-            <Ring progress={progressOnTrack} size={96} strokeWidth={7} color={statusTone}>
-              <View style={styles.ringCenter}>
-                <Text style={styles.ringValue}>
-                  {onTrackCount}/{summary.total}
-                </Text>
-                <Text style={styles.ringLabel}>op orde</Text>
-              </View>
-            </Ring>
-            <View style={styles.ringCopy}>
-              <Text style={[typography.eyebrow, { color: statusTone }]}>{statusLabel}</Text>
-              <Text style={styles.ringTitle}>{statusTitle}</Text>
-              <Text style={styles.ringSub}>{statusSub}</Text>
-            </View>
+        {kmBehind && lastDoneKm !== null ? (
+          <View style={styles.kmWarn}>
+            <Text style={styles.kmWarnTitle}>Stand lager dan je vorige beurt</Text>
+            <Text style={styles.kmWarnBody}>
+              Je laatste beurt staat op {formatKm(lastDoneKm)}, deze stand is {formatKm(km)}.
+              Het plan rekent vanaf je beurt en lijkt daardoor te laat. Werk je kilometerstand
+              bij of controleer de invoer.
+            </Text>
           </View>
+        ) : null}
 
-          {kmBehind && lastDoneKm !== null ? (
-            <View style={styles.kmWarn}>
-              <Text style={styles.kmWarnTitle}>Stand lager dan je vorige beurt</Text>
-              <Text style={styles.kmWarnBody}>
-                Je laatste beurt staat op {formatKm(lastDoneKm)}, deze stand is {formatKm(km)}.
-                Het plan rekent vanaf je beurt en lijkt daardoor te laat. Werk je kilometerstand
-                bij of controleer de invoer.
-              </Text>
+        {topEntries.map((entry) => {
+          const tone = taskTone(entry);
+          const status = taskStatusLabel(entry);
+          return (
+            <View key={entry.schedule.id} style={styles.taskCard}>
+              <View style={[styles.taskBar, { backgroundColor: tone }]} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`${entry.item.name}, ${status}`}
+                onPress={() =>
+                  navigation.navigate('MaintenanceDetail', { scheduleId: entry.schedule.id })
+                }
+                style={({ pressed }) => [styles.taskCopy, pressed && { opacity: 0.75 }]}
+              >
+                <Text style={styles.taskName} numberOfLines={1}>
+                  {entry.item.name}
+                </Text>
+                <Text style={[styles.taskStatus, { color: tone }]}>{status}</Text>
+              </Pressable>
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Registreer ${entry.item.name}`}
+                onPress={() => navigation.navigate('AddMaintenance', { itemId: entry.item.id })}
+                style={({ pressed }) => [styles.registerBtn, pressed && { opacity: 0.85 }]}
+              >
+                <Text style={styles.registerLabel}>Registreer</Text>
+              </Pressable>
             </View>
-          ) : null}
-
-          {summary.next ? (
-            <View style={styles.nextBox}>
-              <Text style={styles.nextLabel}>Volgende</Text>
-              <Text style={styles.nextText}>
-                {summary.next.item.name} · {planDueLong(summary.next)}
-              </Text>
-            </View>
-          ) : null}
-        </Card>
+          );
+        })}
 
         {reminders.length > 0 ? (
           <>
@@ -258,59 +253,77 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
           />
         ) : null}
 
-        {visibleGroups.map((group) => (
-          <View key={group.key}>
-            <SectionTitle>{group.title}</SectionTitle>
-            <Card style={styles.listCard}>
-              {group.entries.map((entry, index) => (
-                <PressableScale
-                  key={entry.schedule.id}
-                  accessibilityLabel={`${entry.item.name}, ${planDueShort(entry)}`}
-                  onPress={() =>
-                    navigation.navigate('MaintenanceDetail', { scheduleId: entry.schedule.id })
-                  }
-                  style={[
-                    styles.planRow,
-                    index < group.entries.length - 1 && styles.rowDivider,
-                  ]}
-                >
-                  <View style={styles.planCopy}>
-                    <Text style={styles.planName} numberOfLines={1}>
-                      {entry.item.name}
-                    </Text>
-                    <Text style={styles.planMeta} numberOfLines={1}>
-                      {entry.interval}
-                      {entry.dueKm !== null ? ` · bij ${formatKm(entry.dueKm)}` : ''}
-                    </Text>
-                  </View>
-                  <View style={styles.planRight}>
-                    <Badge
-                      label={planDueShort(entry)}
-                      tone={
-                        entry.status === 'te laat'
-                          ? 'danger'
-                          : entry.status === 'binnenkort'
-                            ? 'warning'
-                            : 'neutral'
-                      }
-                    />
-                    <ArrowRightIcon size={13} color={colors.textSubtle} />
-                  </View>
-                </PressableScale>
-              ))}
-            </Card>
-            <Text style={styles.groupHint}>{group.hint}</Text>
-          </View>
-        ))}
+        <View style={styles.linkRow}>
+          {summary.total > topEntries.length ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={showAll ? 'Toon minder' : `Bekijk alle ${summary.total} items`}
+              onPress={() => setShowAll((prev) => !prev)}
+              style={({ pressed }) => [styles.linkBtn, pressed && { opacity: 0.75 }]}
+            >
+              <Text style={styles.linkLabel}>
+                {showAll ? 'Toon minder' : `Bekijk alle ${summary.total} items`}
+              </Text>
+            </Pressable>
+          ) : (
+            <View />
+          )}
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Onderhoudsgeschiedenis"
+            onPress={() => navigation.navigate('MaintenanceHistory')}
+            style={({ pressed }) => [styles.linkBtn, pressed && { opacity: 0.75 }]}
+          >
+            <Text style={styles.historyLabel}>Geschiedenis</Text>
+          </Pressable>
+        </View>
 
-        {laterCount > 0 ? (
-          <Button
-            label={showAll ? 'Toon minder' : `Toon alle ${summary.total} taken`}
-            variant="secondary"
-            onPress={() => setShowAll((prev) => !prev)}
-            style={{ marginTop: spacing.m }}
-          />
-        ) : null}
+        {showAll
+          ? visibleGroups.map((group) => (
+              <View key={group.key}>
+                <SectionTitle>{group.title}</SectionTitle>
+                <Card style={styles.listCard}>
+                  {group.entries.map((entry, index) => (
+                    <PressableScale
+                      key={entry.schedule.id}
+                      accessibilityLabel={`${entry.item.name}, ${planDueShort(entry)}`}
+                      onPress={() =>
+                        navigation.navigate('MaintenanceDetail', { scheduleId: entry.schedule.id })
+                      }
+                      style={[
+                        styles.planRow,
+                        index < group.entries.length - 1 && styles.rowDivider,
+                      ]}
+                    >
+                      <View style={styles.planCopy}>
+                        <Text style={styles.planName} numberOfLines={1}>
+                          {entry.item.name}
+                        </Text>
+                        <Text style={styles.planMeta} numberOfLines={1}>
+                          {entry.interval}
+                          {entry.dueKm !== null ? ` · bij ${formatKm(entry.dueKm)}` : ''}
+                        </Text>
+                      </View>
+                      <View style={styles.planRight}>
+                        <Badge
+                          label={planDueShort(entry)}
+                          tone={
+                            entry.status === 'te laat'
+                              ? 'danger'
+                              : entry.status === 'binnenkort'
+                                ? 'warning'
+                                : 'neutral'
+                          }
+                        />
+                        <ArrowRightIcon size={13} color={colors.textSubtle} />
+                      </View>
+                    </PressableScale>
+                  ))}
+                </Card>
+                <Text style={styles.groupHint}>{group.hint}</Text>
+              </View>
+            ))
+          : null}
 
         {planningFromNow > 0 ? (
           <Text style={styles.footnote}>
@@ -319,74 +332,54 @@ export default function MaintenanceScreen({ embedded = false }: { embedded?: boo
             een beurt opslaat, rekent het plan vanaf die stand.
           </Text>
         ) : null}
-
-        <View style={styles.actions}>
-          <Button
-            label="Onderhoud registreren"
-            onPress={() => navigation.navigate('AddMaintenance')}
-          />
-          <Button
-            label="Geschiedenis"
-            variant="secondary"
-            onPress={() => navigation.navigate('MaintenanceHistory')}
-          />
-        </View>
       </ScrollView>
+
+      <View style={styles.footer}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel="Onderhoud registreren"
+          onPress={() => navigation.navigate('AddMaintenance')}
+          style={({ pressed }) => [styles.primaryBtn, pressed && { opacity: 0.9 }]}
+        >
+          <Text style={styles.primaryBtnLabel}>Onderhoud registreren</Text>
+        </Pressable>
+      </View>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
-  content: { padding: spacing.xl, paddingBottom: spacing.xxl },
-  hero: { marginBottom: spacing.l },
-  ringRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.l },
-  ringCenter: { alignItems: 'center' },
-  ringValue: {
-    fontFamily: fonts.displayBold,
-    fontSize: 21,
-    fontWeight: '700',
-    color: colors.text,
-    letterSpacing: -0.4,
+  content: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.s,
+    paddingBottom: spacing.l,
+    gap: 12,
+    width: '100%',
+    maxWidth: layout.maxWidth,
+    alignSelf: 'center',
   },
-  ringLabel: { fontFamily: fonts.body, fontSize: 11, color: colors.textMuted, marginTop: 1 },
-  ringCopy: { flex: 1 },
-  ringTitle: {
+  contentStandalone: { paddingTop: 28 },
+  title: {
     fontFamily: fonts.displayBold,
-    fontSize: 21,
+    fontSize: 28,
     fontWeight: '700',
+    letterSpacing: -0.5,
     color: colors.text,
-    letterSpacing: -0.4,
-    marginTop: spacing.xs + 2,
   },
-  ringSub: {
+  subtitle: {
     fontFamily: fonts.body,
-    fontSize: 12.5,
-    lineHeight: 18,
+    fontSize: 14,
+    lineHeight: 20,
     color: colors.textMuted,
-    marginTop: spacing.xs + 1,
-  },
-  kmAction: {
-    borderRadius: radii.pill,
-    borderWidth: 1,
-    borderColor: colors.primaryBorder,
-    backgroundColor: colors.primarySubtle,
-    paddingHorizontal: spacing.m + 2,
-    paddingVertical: 5,
-  },
-  kmActionLabel: {
-    color: colors.primary,
-    fontFamily: fonts.display,
-    fontSize: 12,
-    fontWeight: '600',
+    marginTop: 4,
   },
   kmWarn: {
-    marginTop: spacing.m,
     padding: spacing.m,
     borderRadius: radii.m,
     borderWidth: 1,
-    borderColor: 'rgba(250,204,21,0.22)',
-    backgroundColor: 'rgba(250,204,21,0.06)',
+    borderColor: colors.warningBorder,
+    backgroundColor: colors.warningSubtle,
   },
   kmWarnTitle: {
     fontFamily: fonts.bodySemiBold,
@@ -401,27 +394,44 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     marginTop: 2,
   },
-  nextBox: {
-    marginTop: spacing.m,
-    paddingTop: spacing.m,
-    borderTopWidth: 1,
-    borderTopColor: colors.borderSoft,
+  taskCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 14,
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.l,
+    padding: 16,
+    ...shadows.card,
   },
-  nextLabel: {
-    fontFamily: fonts.display,
-    fontSize: 11,
+  taskBar: { width: 6, borderRadius: 3, alignSelf: 'stretch' },
+  taskCopy: { flex: 1, justifyContent: 'center' },
+  taskName: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 16,
     fontWeight: '600',
-    letterSpacing: 1,
-    textTransform: 'uppercase',
-    color: colors.primary,
-  },
-  nextText: {
-    fontFamily: fonts.bodyMedium,
-    fontSize: 13.5,
     color: colors.text,
-    marginTop: 2,
   },
-  reminderCard: { marginBottom: spacing.m },
+  taskStatus: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    fontWeight: '600',
+    marginTop: 3,
+  },
+  registerBtn: {
+    height: 44,
+    paddingHorizontal: 16,
+    borderRadius: 12,
+    backgroundColor: colors.heroBottom,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  registerLabel: {
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    fontWeight: '600',
+    color: colors.text,
+  },
+  reminderCard: { marginBottom: 0 },
   reminderHead: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s },
   reminderTitle: {
     flex: 1,
@@ -438,6 +448,25 @@ const styles = StyleSheet.create({
   },
   reminderActions: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
   reminderBtn: { minHeight: 42, flex: 1 },
+  linkRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: spacing.s,
+  },
+  linkBtn: { minHeight: 44, justifyContent: 'center' },
+  linkLabel: {
+    color: colors.primary,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  historyLabel: {
+    color: colors.textMuted,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 14,
+    fontWeight: '600',
+  },
   listCard: { padding: 0, overflow: 'hidden' },
   planRow: {
     flexDirection: 'row',
@@ -474,7 +503,27 @@ const styles = StyleSheet.create({
     fontSize: 12,
     lineHeight: 17,
     color: colors.textSubtle,
-    marginTop: spacing.m,
   },
-  actions: { gap: spacing.s, marginTop: spacing.xl },
-});
+  footer: {
+    paddingHorizontal: layout.screenPadding,
+    paddingTop: spacing.s,
+    paddingBottom: spacing.l,
+    width: '100%',
+    maxWidth: layout.maxWidth,
+    alignSelf: 'center',
+  },
+  primaryBtn: {
+    height: 56,
+    borderRadius: 16,
+    backgroundColor: colors.primary,
+    alignItems: 'center',
+    justifyContent: 'center',
+    ...shadows.glow,
+  },
+  primaryBtnLabel: {
+    color: colors.onPrimary,
+    fontSize: 17,
+    fontWeight: '700',
+    fontFamily: fonts.displayBold,
+  },
+}));

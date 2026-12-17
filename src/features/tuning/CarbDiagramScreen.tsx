@@ -23,7 +23,7 @@ import {
 } from '@/lib/carb-diagram';
 import { throttleBandLabel } from '@/lib/throttle-bands';
 import type { AppNav } from '@/navigation/types';
-import { colors, fonts, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing } from '@/theme';
 
 const QUICK: { label: string; value: number }[] = [
   { label: 'Gas dicht', value: 0 },
@@ -186,7 +186,7 @@ export default function CarbDiagramScreen({ embedded = false }: { embedded?: boo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   eyebrow: {
@@ -253,4 +253,4 @@ const styles = StyleSheet.create({
   noteCard: { marginTop: spacing.m },
   // Alleen voor schermlezers: wel in de tree, niet zichtbaar op het scherm.
   srOnly: { position: 'absolute', width: 1, height: 1, overflow: 'hidden', opacity: 0 },
-});
+}));

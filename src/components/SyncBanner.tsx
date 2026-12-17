@@ -8,7 +8,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import { Button, Card, IconTile } from '@/components/ui';
 import { SendIcon } from '@/components/icons';
 import { useSyncQueue } from '@/hooks/useSyncQueue';
-import { colors, fonts, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing } from '@/theme';
 
 /** Tijdstip van de oudste wachtende rij, bijv. "14:32". */
 function timeLabel(ms: number | null): string | null {
@@ -50,10 +50,10 @@ export default function SyncBanner({ style }: { style?: StyleProp<ViewStyle> }) 
   );
 }
 
-const styles = StyleSheet.create({
-  card: { marginBottom: spacing.m, borderColor: 'rgba(250,204,21,0.28)' },
+const styles = createThemedStyles((colors) => ({
+  card: { marginBottom: spacing.m, borderColor: colors.warningBorder },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.m },
   text: { flex: 1 },
   title: { color: colors.warning, fontFamily: fonts.bodySemiBold, fontSize: 14, fontWeight: '600' },
   body: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18, marginTop: 2 },
-});
+}));

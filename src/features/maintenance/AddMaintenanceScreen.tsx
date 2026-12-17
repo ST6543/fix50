@@ -2,7 +2,7 @@
 import React, { useEffect, useState } from 'react';
 import { Image, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
-import { useNavigation } from '@react-navigation/native';
+import { useNavigation, useRoute, type RouteProp } from '@react-navigation/native';
 import type { AppNav } from '@/navigation/types';
 
 import { Button, Card, Chip, ChipRow, EmptyState, ErrorText, Input, SectionTitle } from '@/components/ui';
@@ -17,13 +17,16 @@ import { scanInvoice, type InvoiceSuggestion } from '@/services/invoice-scan';
 import { shrinkForScan } from '@/lib/image-shrink';
 import { euroSchema, eurosToCents, kmUpdateSchema } from '@/lib/validation';
 import { base64ToBytes, detectImageMime } from '@/lib/base64';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
+type RouteParams = { AddMaintenance: { itemId?: string } | undefined };
 
 export default function AddMaintenanceScreen() {
   const navigation = useNavigation<Nav>();
+  const route = useRoute<RouteProp<RouteParams, 'AddMaintenance'>>();
+  const requestedItemId = route.params?.itemId ?? null;
   const { activeScooter, reload } = useScooters();
   const { items, refresh: refreshData } = useMaintenanceData();
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -106,10 +109,12 @@ export default function AddMaintenanceScreen() {
   }
   // ────────────────────────────────────────────────────────────────────────────
 
-  // Items komen uit de gedeelde snapshot; kies de eerste zolang er niets is gekozen.
+  // Items komen uit de gedeelde snapshot; kies het gevraagde item of anders de eerste.
   useEffect(() => {
-    if (!selectedId && items[0]) setSelectedId(items[0].id);
-  }, [items, selectedId]);
+    if (selectedId || items.length === 0) return;
+    const preferred = requestedItemId ? items.find((i) => i.id === requestedItemId) : null;
+    setSelectedId((preferred ?? items[0]!).id);
+  }, [items, selectedId, requestedItemId]);
 
   useEffect(() => {
     if (activeScooter) setKm(String(activeScooter.current_km));
@@ -273,7 +278,7 @@ export default function AddMaintenanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   hint: { color: colors.textMuted, fontSize: 12.5, marginTop: spacing.s },
@@ -286,4 +291,4 @@ const styles = StyleSheet.create({
     backgroundColor: colors.textMuted + '22',
   },
   scanOk: { color: colors.primary, fontSize: 12.5, marginTop: spacing.s },
-});
+}));

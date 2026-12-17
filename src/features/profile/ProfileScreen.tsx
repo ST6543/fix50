@@ -1,18 +1,19 @@
 /** Profiel — account (met profielfoto), snelkoppelingen, uitloggen. */
 import React, { useEffect, useState } from 'react';
-import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Image, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { SafeAreaView } from 'react-native-safe-area-context';
 import { useNavigation } from '@react-navigation/native';
 import * as ImagePicker from 'expo-image-picker';
 import type { AppNav } from '@/navigation/types';
 
 import { Badge, Button, Card, PageHeadline, SectionTitle } from '@/components/ui';
-import { BellIcon, CameraIcon, ChevronRightIcon, GearIcon, LockIcon, MotoIcon, UserIcon } from '@/components/icons';
+import { BellIcon, CameraIcon, CheckIcon, ChevronRightIcon, GearIcon, LockIcon, MotoIcon, SlidersIcon, UserIcon } from '@/components/icons';
 import { useAuth } from '@/hooks/useAuth';
 import { useScooters } from '@/hooks/useScooters';
 import * as scootersService from '@/services/scooters';
 import { monthYearLabel } from '@/lib/format';
-import { colors, fonts, radii, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing, typography, type ThemePreference } from '@/theme';
+import { themePreferenceLabel, useTheme } from '@/theme/ThemeProvider';
 import type { Profile } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -30,6 +31,8 @@ export default function ProfileScreen() {
   const navigation = useNavigation<Nav>();
   const { profile, session, signOut, refreshProfile } = useAuth();
   const { activeScooter, reload } = useScooters();
+  const { preference, setPreference } = useTheme();
+  const [themeOpen, setThemeOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [photoBusy, setPhotoBusy] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState<string | null>(null);
@@ -132,11 +135,24 @@ export default function ProfileScreen() {
     ]);
   }
 
-  const links: { label: string; sub: string; icon: (p: { size?: number; color?: string }) => React.ReactElement; route: string }[] = [
+  const links: {
+    label: string;
+    sub: string;
+    icon: (p: { size?: number; color?: string }) => React.ReactElement;
+    route?: string;
+    onPress?: () => void;
+  }[] = [
     { label: 'Mijn scooters', sub: 'Voertuigen en kilometerstand', icon: MotoIcon, route: 'Scooters' },
     { label: 'Algemene instellingen', sub: 'App-voorkeuren', icon: GearIcon, route: 'Settings' },
     { label: 'Meldingen', sub: 'Herinneringen en updates', icon: BellIcon, route: 'Notifications' },
+    { label: 'Thema', sub: themePreferenceLabel(preference), icon: SlidersIcon, onPress: () => setThemeOpen(true) },
     { label: 'Privacy & gegevens', sub: 'Je data beheren', icon: LockIcon, route: 'Privacy' },
+  ];
+
+  const themeOptions: { value: ThemePreference; label: string; sub: string }[] = [
+    { value: 'auto', label: 'Automatisch', sub: 'Volgt donker of licht van je toestel.' },
+    { value: 'dark', label: 'Donker', sub: 'Altijd het donkere thema.' },
+    { value: 'light', label: 'Licht', sub: 'Altijd het lichte thema.' },
   ];
 
   return (
@@ -197,7 +213,8 @@ export default function ProfileScreen() {
             <Pressable
               key={link.label}
               accessibilityRole="button"
-              onPress={() => navigation.navigate(link.route as never)}
+              accessibilityLabel={link.label}
+              onPress={() => (link.onPress ? link.onPress() : navigation.navigate(link.route as never))}
               style={({ pressed }) => [styles.linkRow, i > 0 && styles.linkDivider, pressed && { opacity: 0.7 }]}
             >
               <View style={styles.linkIcon}>{link.icon({ size: 18, color: colors.textMuted })}</View>
@@ -212,11 +229,58 @@ export default function ProfileScreen() {
 
         <Button label="Uitloggen" variant="danger" onPress={handleLogout} loading={busy} style={{ marginTop: spacing.l }} />
       </ScrollView>
+
+      <Modal
+        visible={themeOpen}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setThemeOpen(false)}
+      >
+        <View style={styles.modalBackdrop}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setThemeOpen(false)}
+            accessibilityRole="button"
+            accessibilityLabel="Themakeuze sluiten"
+          />
+          <View style={styles.sheet} accessibilityViewIsModal>
+            <Text style={styles.sheetTitle}>Thema</Text>
+            <Text style={styles.sheetSub}>Kies hoe FIX50 eruitziet.</Text>
+            {themeOptions.map((opt) => {
+              const active = preference === opt.value;
+              return (
+                <Pressable
+                  key={opt.value}
+                  accessibilityRole="button"
+                  accessibilityLabel={opt.label}
+                  accessibilityState={{ selected: active }}
+                  onPress={() => {
+                    void setPreference(opt.value);
+                    setThemeOpen(false);
+                  }}
+                  style={({ pressed }) => [
+                    styles.optionRow,
+                    active && styles.optionRowActive,
+                    pressed && { opacity: 0.8 },
+                  ]}
+                >
+                  <View style={{ flex: 1 }}>
+                    <Text style={styles.optionLabel}>{opt.label}</Text>
+                    <Text style={styles.optionSub}>{opt.sub}</Text>
+                  </View>
+                  {active ? <CheckIcon size={18} color={colors.primary} /> : null}
+                </Pressable>
+              );
+            })}
+            <Button label="Sluiten" variant="ghost" onPress={() => setThemeOpen(false)} />
+          </View>
+        </View>
+      </Modal>
     </SafeAreaView>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: {
     padding: spacing.xl,
@@ -303,4 +367,64 @@ const styles = StyleSheet.create({
   linkText: { flex: 1 },
   linkLabel: { ...typography.subheading, fontSize: 14.5 },
   linkSub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 1 },
-});
+  modalBackdrop: {
+    flex: 1,
+    backgroundColor: colors.overlay,
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: spacing.xl,
+  },
+  sheet: {
+    width: '100%',
+    maxWidth: 480,
+    backgroundColor: colors.surface,
+    borderRadius: radii.xl,
+    borderWidth: 1,
+    borderColor: colors.border,
+    padding: spacing.l,
+  },
+  sheetTitle: {
+    color: colors.text,
+    fontFamily: fonts.displayBold,
+    fontWeight: '700',
+    fontSize: 19,
+    letterSpacing: -0.2,
+  },
+  sheetSub: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 13.5,
+    lineHeight: 19,
+    marginTop: 4,
+    marginBottom: spacing.m,
+  },
+  optionRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.m,
+    paddingVertical: spacing.m,
+    paddingHorizontal: spacing.m,
+    borderRadius: radii.m,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    backgroundColor: colors.surfaceAlt,
+    marginBottom: spacing.s,
+  },
+  optionRowActive: {
+    borderColor: colors.primaryBorder,
+    backgroundColor: colors.primarySubtle,
+  },
+  optionLabel: {
+    color: colors.text,
+    fontFamily: fonts.bodySemiBold,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+  optionSub: {
+    color: colors.textMuted,
+    fontFamily: fonts.body,
+    fontSize: 12.5,
+    lineHeight: 17,
+    marginTop: 2,
+  },
+}));

@@ -17,7 +17,7 @@ import {
   type EngineSourceKind,
   type SourcedValue,
 } from '@/data/engineDatabase';
-import { colors, fonts, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing } from '@/theme';
 
 const KIND_LABEL: Record<EngineSourceKind, string> = {
   fabriek: 'fabrieksopgave',
@@ -208,7 +208,7 @@ export default function EngineDatabaseScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   eyebrow: { fontFamily: fonts.display, fontSize: 12, letterSpacing: 1, color: colors.primary, textTransform: 'uppercase' },
@@ -226,7 +226,14 @@ const styles = StyleSheet.create({
   value: { color: colors.text, fontSize: 13, fontWeight: '700', fontFamily: fonts.display },
   valueUnknown: { color: colors.textSubtle, fontSize: 13, fontStyle: 'italic' },
   valueSource: { color: colors.textSubtle, fontSize: 11, lineHeight: 15, marginTop: 1 },
-  gearbox: { backgroundColor: colors.surfaceAlt, borderRadius: radii.s, padding: spacing.s, marginTop: spacing.xs },
+  gearbox: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.s,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    padding: spacing.s,
+    marginTop: spacing.xs,
+  },
   gearboxHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s, marginBottom: spacing.xs },
   gearboxLabel: { flex: 1, color: colors.text, fontSize: 13, fontWeight: '700' },
   gearRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingVertical: 2 },
@@ -234,7 +241,14 @@ const styles = StyleSheet.create({
   gearPair: { flex: 1, color: colors.textMuted, fontSize: 12 },
   gearRatio: { color: colors.text, fontSize: 12.5, fontWeight: '700', fontFamily: fonts.display },
   warning: { color: colors.warning, fontSize: 11.5, lineHeight: 16, marginTop: 4 },
-  carb: { backgroundColor: colors.surfaceAlt, borderRadius: radii.s, padding: spacing.s, marginTop: spacing.xs },
+  carb: {
+    backgroundColor: colors.surfaceAlt,
+    borderRadius: radii.s,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
+    padding: spacing.s,
+    marginTop: spacing.xs,
+  },
   carbName: { color: colors.text, fontSize: 13.5, fontWeight: '800' },
   applies: { color: colors.textSubtle, fontSize: 11, lineHeight: 15, marginTop: spacing.xs, fontStyle: 'italic' },
   missing: { color: colors.textMuted, fontSize: 12.5, lineHeight: 18 },
@@ -248,4 +262,4 @@ const styles = StyleSheet.create({
   plannedRow: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.s },
   plannedCode: { width: 96, color: colors.textSubtle, fontSize: 12, fontWeight: '700' },
   plannedLabel: { color: colors.text, fontSize: 12.5 },
-});
+}));

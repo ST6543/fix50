@@ -5,7 +5,9 @@
  * dus daar forceert `useNativeDriver: true` anders een JS-fallback-warning.
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Animated, Easing, Platform, Pressable, StyleSheet, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+import { Animated, Easing, Platform, Pressable, Text, type StyleProp, type TextStyle, type ViewStyle } from 'react-native';
+
+import { createThemedStyles } from '@/theme';
 
 /** Op web geen native driver aanvragen — RNW heeft geen RCTAnimation-module. */
 const NATIVE_DRIVER = Platform.OS === 'ios' || Platform.OS === 'android';
@@ -222,7 +224,7 @@ export function GrowInView({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   typing: { flexDirection: 'row', gap: 6, paddingVertical: 10, paddingHorizontal: 4 },
-  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: '#9CA3AF' },
-});
+  dot: { width: 8, height: 8, borderRadius: 4, backgroundColor: colors.textSubtle },
+}));

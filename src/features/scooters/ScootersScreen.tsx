@@ -10,7 +10,7 @@ import { MotoIcon, PlusIcon } from '@/components/icons';
 import { FadeInView } from '@/components/motion';
 import { useScooters } from '@/hooks/useScooters';
 import { formatKm } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 
 type Nav = AppNav;
 
@@ -79,7 +79,7 @@ export default function ScootersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   card: { marginBottom: spacing.m },
@@ -88,4 +88,4 @@ const styles = StyleSheet.create({
   meta: { color: colors.textMuted, marginTop: 2 },
   km: { color: colors.primary, fontWeight: '700', marginTop: spacing.xs },
   selectBtn: { marginTop: spacing.m, minHeight: 40 },
-});
+}));

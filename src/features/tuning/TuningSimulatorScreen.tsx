@@ -20,17 +20,18 @@ import {
 } from '@/lib/afstel';
 import { calibrateModel } from '@/lib/model-calibration';
 import { predictionConfidence, scenarioConfidence, summarizeScenario, type ConfidenceLevel } from '@/lib/simulator';
-import { colors, fonts, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing } from '@/theme';
 import type { TuningSetup } from '@/types';
 
 type ScenarioKey = 'A' | 'B' | 'C';
-type Scenario = { key: ScenarioKey; name: string; color: string; dash: string; enabled: boolean; cvt: CvtState };
+type Scenario = { key: ScenarioKey; name: string; dash: string; enabled: boolean; cvt: CvtState };
 
-const SCENARIO_COLORS: Record<ScenarioKey, string> = {
-  A: colors.primary,
-  B: colors.info,
-  C: colors.success,
-};
+/** Kleur per scenario uit het actuele palet (past mee met licht/donker). */
+function scenarioColor(key: ScenarioKey): string {
+  if (key === 'A') return colors.primary;
+  if (key === 'B') return colors.info;
+  return colors.success;
+}
 
 /** Eigen streepjespatroon per scenario, zodat overlappende lijnen te onderscheiden zijn. */
 const SCENARIO_DASH: Record<ScenarioKey, string> = {
@@ -47,9 +48,9 @@ const TONE: Record<ConfidenceLevel, 'success' | 'warning' | 'danger'> = {
 
 function makeScenarios(base: CvtState): Scenario[] {
   return [
-    { key: 'A', name: 'Huidig', color: SCENARIO_COLORS.A, dash: SCENARIO_DASH.A, enabled: true, cvt: { ...base } },
-    { key: 'B', name: 'Lichter', color: SCENARIO_COLORS.B, dash: SCENARIO_DASH.B, enabled: true, cvt: { ...base, roller: Math.max(3, base.roller - 1.5) } },
-    { key: 'C', name: 'Zwaarder', color: SCENARIO_COLORS.C, dash: SCENARIO_DASH.C, enabled: true, cvt: { ...base, roller: Math.min(13, base.roller + 1.5) } },
+    { key: 'A', name: 'Huidig', dash: SCENARIO_DASH.A, enabled: true, cvt: { ...base } },
+    { key: 'B', name: 'Lichter', dash: SCENARIO_DASH.B, enabled: true, cvt: { ...base, roller: Math.max(3, base.roller - 1.5) } },
+    { key: 'C', name: 'Zwaarder', dash: SCENARIO_DASH.C, enabled: true, cvt: { ...base, roller: Math.min(13, base.roller + 1.5) } },
   ];
 }
 
@@ -171,7 +172,7 @@ export default function TuningSimulatorScreen() {
     .filter((s) => s.enabled)
     .map((s) => ({
       label: `${s.key} · ${s.name}`,
-      color: s.color,
+      color: scenarioColor(s.key),
       dashed: true,
       dash: s.dash,
       // Het gekozen scenario blijft vol in beeld; de andere blijven zichtbaar maar gedempt.
@@ -214,7 +215,7 @@ export default function TuningSimulatorScreen() {
         <Card style={styles.chartCard}>
           <MultiLineChart
             series={series}
-            band={{ points: bandPoints, color: active.color }}
+            band={{ points: bandPoints, color: scenarioColor(active.key) }}
             height={190}
             xMax={chartXMax}
           />
@@ -224,7 +225,7 @@ export default function TuningSimulatorScreen() {
           <Text style={styles.sectionLabel}>SCENARIO'S</Text>
           {evaluated.map((s) => (
             <View key={s.key} style={styles.scenarioRow}>
-              <View style={[styles.dot, { backgroundColor: s.color, opacity: s.enabled ? 1 : 0.3 }]} />
+              <View style={[styles.dot, { backgroundColor: scenarioColor(s.key), opacity: s.enabled ? 1 : 0.3 }]} />
               <View style={{ flex: 1 }}>
                 <Text style={styles.scenarioName} numberOfLines={1}>
                   {s.key} · {s.name}
@@ -320,7 +321,7 @@ export default function TuningSimulatorScreen() {
           <Text style={styles.sectionLabel}>VERGELIJKING</Text>
           {evaluated.map((s) => (
             <View key={s.key} style={styles.compareRow}>
-              <Text style={[styles.compareName, { color: s.color }]} numberOfLines={1}>
+              <Text style={[styles.compareName, { color: scenarioColor(s.key) }]} numberOfLines={1}>
                 {s.key}
               </Text>
               <Text style={styles.compareVal}>{`${s.summary.topSpeed} km/u`}</Text>
@@ -377,12 +378,12 @@ export default function TuningSimulatorScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   hero: { marginBottom: spacing.m },
   eyebrow: { color: colors.primary, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 },
-  heroTitle: { color: colors.text, fontSize: 21, fontWeight: '800', fontFamily: fonts.display, marginTop: 2 },
+  heroTitle: { color: colors.text, fontSize: 21, fontWeight: '700', fontFamily: fonts.display, marginTop: 2 },
   heroSub: { color: colors.textMuted, fontSize: 12.5, lineHeight: 18, marginTop: spacing.xs },
   badgeRow: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.xs, marginTop: spacing.m },
   chartCard: { marginBottom: spacing.m },
@@ -397,7 +398,7 @@ const styles = StyleSheet.create({
   compareHead: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs },
   compareHeadText: { color: colors.textSubtle, fontSize: 10.5, textTransform: 'uppercase' },
   compareRow: { flexDirection: 'row', alignItems: 'center', marginTop: spacing.xs },
-  compareName: { width: 46, fontSize: 13.5, fontWeight: '800', fontFamily: fonts.display },
+  compareName: { width: 46, fontSize: 13.5, fontWeight: '700', fontFamily: fonts.display },
   compareVal: { flex: 1, color: colors.text, fontSize: 13, textAlign: 'center' },
   hint: { color: colors.textMuted, fontSize: 12.5, lineHeight: 18, marginTop: spacing.xs },
   reason: { color: colors.textMuted, fontSize: 12, lineHeight: 17, marginTop: 4 },
@@ -405,4 +406,4 @@ const styles = StyleSheet.create({
   saveRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s, marginTop: spacing.s },
   saveBtn: { minWidth: 96 },
   note: { color: colors.success, fontSize: 12, marginTop: spacing.xs },
-});
+}));

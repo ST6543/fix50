@@ -12,7 +12,7 @@ import * as ImagePicker from 'expo-image-picker';
 import * as tuningService from '@/services/tuning';
 import type { SendResult } from '@/services/offline-queue';
 import { ENGINE_BLOCKS, findBlockFromText } from '@/data/engineBlocks';
-import { colors, fonts, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing } from '@/theme';
 import type { TuningChange, TuningSetup } from '@/types';
 import { shrinkForScan } from '@/lib/image-shrink';
 import { scanPlugPhoto, type PlugScanResult } from '@/services/plug-scan';
@@ -131,7 +131,7 @@ function CvtChart({ data, pbMin, pbMax, height = 160 }: { data: { speed: number;
   const pbBottom = y(pbMin);
   return (
     <Svg viewBox={`0 0 ${W} ${height}`} width="100%" height={height}>
-      <Rect x={pad} y={pbTop} width={W - pad * 2} height={Math.max(2, pbBottom - pbTop)} fill="rgba(255,107,0,0.14)" />
+      <Rect x={pad} y={pbTop} width={W - pad * 2} height={Math.max(2, pbBottom - pbTop)} fill={colors.primarySubtle} />
       {[0.25, 0.5, 0.75].map((f) => (
         <Line key={f} x1={pad} x2={W - pad} y1={pad + f * inner} y2={pad + f * inner} stroke={colors.border} strokeDasharray="3 6" strokeWidth={1} />
       ))}
@@ -1076,10 +1076,16 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
                 </View>
               ))}
               <Button
+                label="Open de afstelkaart"
+                variant="secondary"
+                onPress={() => navigation.navigate('Afstelkaart')}
+                style={{ marginTop: spacing.m }}
+              />
+              <Button
                 label="Open het carburateurdiagram"
                 variant="secondary"
                 onPress={() => navigation.navigate('CarbDiagram')}
-                style={{ marginTop: spacing.m }}
+                style={{ marginTop: spacing.s }}
               />
             </Card>
 
@@ -1145,6 +1151,12 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
                   </Text>
                 </View>
               ) : null}
+              <Button
+                label="Bougie scannen"
+                variant="secondary"
+                onPress={() => navigation.navigate('PlugScan')}
+                style={{ marginTop: spacing.m }}
+              />
             </Card>
 
             <NumberedHeader n="6" title="MENGSEL & DIAGNOSE" subtitle="Kies een symptoom voor gericht advies." />
@@ -1172,6 +1184,12 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
               ) : (
                 <Text style={[styles.hint, { marginTop: spacing.s }]}>Kies hierboven wat je scooter doet voor een advies.</Text>
               )}
+              <Button
+                label="Open symptoom-diagnose"
+                variant="secondary"
+                onPress={() => navigation.navigate('Symptom')}
+                style={{ marginTop: spacing.m }}
+              />
             </Card>
           </>
         ) : tab === 'cvt' && !isShakeBlock ? (
@@ -1197,6 +1215,13 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
               </View>
               <Text style={styles.liveHint}>Schuif hieronder en deze cijfers veranderen direct mee.</Text>
             </Card>
+
+            <Button
+              label="CVT-onderdelen bekijken"
+              variant="secondary"
+              onPress={() => navigation.navigate('CvtParts')}
+              style={{ marginBottom: spacing.m }}
+            />
 
             <NumberedHeader n="1" title="EERST: WELK TYPE OVERBRENGING?" subtitle="Snaarlengte hoort bij het cartertype." />
             <Card>
@@ -1541,7 +1566,7 @@ export default function AfstelScreen({ embedded = false }: { embedded?: boolean 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   setupCard: { marginBottom: spacing.m },
   setupHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
   setupCount: { color: colors.textSubtle, fontSize: 11 },
@@ -1551,7 +1576,7 @@ const styles = StyleSheet.create({
   liveCard: { marginBottom: spacing.m, backgroundColor: colors.surfaceAlt },
   liveHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, marginBottom: spacing.m },
   liveEyebrow: { color: colors.textSubtle, fontSize: 10, fontWeight: '800', letterSpacing: 1.2 },
-  liveTitle: { color: colors.text, fontSize: 17, fontWeight: '800', fontFamily: fonts.display, marginTop: 2 },
+  liveTitle: { color: colors.text, fontSize: 17, fontWeight: '700', fontFamily: fonts.display, marginTop: 2 },
   liveTrack: { height: 6, borderRadius: 3, backgroundColor: colors.surfaceHigh, marginTop: spacing.s, overflow: 'hidden' },
   liveFill: { height: 6, borderRadius: 3, backgroundColor: colors.primary },
   liveHint: { color: colors.textSubtle, fontSize: 11.5, marginTop: spacing.s },
@@ -1577,13 +1602,13 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  numBadgeText: { color: colors.primary, fontWeight: '800', fontSize: 13, fontFamily: fonts.display },
-  numTitle: { color: colors.text, fontSize: 15, fontWeight: '800', fontFamily: fonts.display, textTransform: 'uppercase' },
+  numBadgeText: { color: colors.primary, fontWeight: '700', fontSize: 13, fontFamily: fonts.display },
+  numTitle: { color: colors.text, fontSize: 15, fontWeight: '700', fontFamily: fonts.display, textTransform: 'uppercase' },
   numSubtitle: { color: colors.textMuted, fontSize: 12, lineHeight: 18 },
   label: { color: colors.textMuted, fontSize: 12, fontWeight: '600', marginBottom: spacing.xs - 2 },
   labelSmall: { color: colors.textSubtle, fontSize: 11, fontWeight: '700', letterSpacing: 1 },
   hint: { color: colors.textMuted, fontSize: 12, lineHeight: 18, marginTop: spacing.xs - 2 },
-  bigValue: { color: colors.text, fontSize: 26, fontWeight: '800', fontFamily: fonts.display, marginTop: 2 },
+  bigValue: { color: colors.text, fontSize: 26, fontWeight: '700', fontFamily: fonts.display, marginTop: 2 },
   midValue: { color: colors.text, fontSize: 18, fontWeight: '700', fontFamily: fonts.display, marginTop: 2 },
   resultColText: { color: colors.text, fontSize: 15, fontWeight: '700', marginTop: 2 },
   nextStepText: { color: colors.primary, fontSize: 13, fontWeight: '600', marginTop: spacing.s },
@@ -1617,7 +1642,7 @@ const styles = StyleSheet.create({
   statsGrid: { flexDirection: 'row', gap: spacing.s, marginBottom: spacing.s },
   statTile: { flex: 1, backgroundColor: colors.surfaceAlt, borderRadius: radii.s, borderWidth: 1, borderColor: colors.borderSoft, padding: spacing.s, alignItems: 'center' },
   statLabel: { color: colors.textSubtle, fontSize: 10, fontWeight: '700', letterSpacing: 1 },
-  statValue: { color: colors.text, fontWeight: '800', fontSize: 15, fontFamily: fonts.display, marginTop: 2 },
+  statValue: { color: colors.text, fontWeight: '700', fontSize: 15, fontFamily: fonts.display, marginTop: 2 },
   stepText: { color: colors.textMuted, fontSize: 13, lineHeight: 19, marginTop: 4 },
   sugRow: { backgroundColor: colors.surfaceAlt, borderRadius: radii.s, padding: spacing.s, borderWidth: 1, borderColor: colors.borderSoft, marginTop: spacing.xs },
   sugTitle: { color: colors.text, fontWeight: '700', fontSize: 14 },
@@ -1652,7 +1677,7 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-  planDotOk: { borderColor: colors.success, backgroundColor: 'rgba(34,197,94,0.12)' },
+  planDotOk: { borderColor: colors.success, backgroundColor: colors.successSubtle },
   planDotText: { color: colors.textMuted, fontSize: 12, fontWeight: '800' },
   planDotTextOk: { color: colors.success },
   planHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: spacing.s },
@@ -1666,4 +1691,4 @@ const styles = StyleSheet.create({
   compareName: { width: 74, color: colors.textMuted, fontSize: 13 },
   compareVal: { width: 74, color: colors.text, fontSize: 13, fontWeight: '700' },
   compareArrow: { width: 22, color: colors.textSubtle, textAlign: 'center' },
-});
+}));

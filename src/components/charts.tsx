@@ -9,7 +9,7 @@ import { StyleSheet, Text, View, type StyleProp, type ViewStyle } from 'react-na
 import Svg, { Circle, Defs, LinearGradient, Line, Path, Polyline, Stop } from 'react-native-svg';
 
 import { FadeInView, GrowInView } from '@/components/motion';
-import { colors, fonts, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing } from '@/theme';
 
 /** Breed canvas dat met preserveAspectRatio="none" de volle kaartbreedte vult. */
 const CHART_W = 1000;
@@ -41,7 +41,6 @@ function smoothPath(points: readonly (readonly [number, number])[]): string {
 }
 
 /** Eén gridstijl voor alle grafieken: dun, gedempt en gestippeld. */
-const GRID_STROKE = colors.borderSoft;
 const GRID_DASH = '2 7';
 
 // ── MiniBarChart ─────────────────────────────────────────────
@@ -161,7 +160,7 @@ export function TrendChart({
               x2={CHART_W - PAD.right}
               y1={PAD.top + f * inner}
               y2={PAD.top + f * inner}
-              stroke={GRID_STROKE}
+              stroke={colors.borderSoft}
               strokeWidth={1}
               strokeDasharray={GRID_DASH}
               vectorEffect="non-scaling-stroke"
@@ -260,7 +259,7 @@ export function SpeedChart({
             x2={CHART_W - PAD.right}
             y1={PAD.top + (1 - f) * inner}
             y2={PAD.top + (1 - f) * inner}
-            stroke={GRID_STROKE}
+            stroke={colors.borderSoft}
             strokeWidth={1}
             strokeDasharray={GRID_DASH}
             vectorEffect="non-scaling-stroke"
@@ -353,7 +352,7 @@ export function MultiLineChart({
             x2={CHART_W - PAD.right}
             y1={PAD.top + (1 - f) * innerH}
             y2={PAD.top + (1 - f) * innerH}
-            stroke={GRID_STROKE}
+            stroke={colors.borderSoft}
             strokeWidth={1}
             strokeDasharray={GRID_DASH}
             vectorEffect="non-scaling-stroke"
@@ -419,7 +418,7 @@ export function MultiLineChart({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   chartRow: { flexDirection: 'row', alignItems: 'flex-end', gap: spacing.s },
   barCol: { flex: 1, alignItems: 'center', gap: spacing.s },
   /** Fijne track achter elke balk: geeft ritme zonder als data te lezen. */
@@ -427,7 +426,7 @@ const styles = StyleSheet.create({
     alignSelf: 'stretch',
     justifyContent: 'flex-end',
     borderRadius: 999,
-    backgroundColor: 'rgba(255,255,255,0.035)',
+    backgroundColor: colors.surfaceHigh,
     overflow: 'hidden',
   },
   barGrow: { alignSelf: 'stretch' },
@@ -453,9 +452,11 @@ const styles = StyleSheet.create({
     paddingVertical: 4,
     borderRadius: 999,
     backgroundColor: colors.surfaceAlt,
+    borderWidth: 1,
+    borderColor: colors.borderSoft,
   },
   legendSwatch: { width: 12, height: 3, borderRadius: 2 },
   legendDashed: { opacity: 0.7 },
   legendBand: { height: 8, borderRadius: 2, opacity: 0.35 },
   legendText: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 11.5 },
-});
+}));

@@ -6,7 +6,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { PrimaryButton, FieldInput, ErrorText } from '@/features/auth/auth-ui';
 import { useAuth } from '@/hooks/useAuth';
-import { colors, fonts, layout, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, spacing } from '@/theme';
 import type { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Register'>;
@@ -121,7 +121,7 @@ export default function RegisterScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
@@ -152,4 +152,4 @@ const styles = StyleSheet.create({
   googleLabel: { color: colors.text, fontSize: 16, fontWeight: '600', fontFamily: fonts.bodySemiBold },
   privacy: { fontSize: 12, color: colors.textMuted, lineHeight: 17, fontFamily: fonts.body },
   privacyLink: { color: colors.primary, fontFamily: fonts.bodySemiBold },
-});
+}));

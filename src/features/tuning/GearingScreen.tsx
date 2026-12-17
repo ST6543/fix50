@@ -27,7 +27,7 @@ import {
   type GearingGoal,
   type GearingSearchResult,
 } from '@/lib/gearing';
-import { colors, fonts, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing } from '@/theme';
 
 const PRESETS: { label: string; front: number; rear: number; note: string }[] = [
   { label: '11 / 47', front: 11, rear: 47, note: 'Veel gebruikt op AM6/Derbi' },
@@ -438,7 +438,7 @@ export default function GearingScreen({ embedded = false }: { embedded?: boolean
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   eyebrow: { fontFamily: fonts.display, fontSize: 12, letterSpacing: 1, color: colors.primary, textTransform: 'uppercase' },
@@ -491,9 +491,9 @@ const styles = StyleSheet.create({
     padding: spacing.s,
   },
   recHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s },
-  recTitle: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '800', fontFamily: fonts.display },
-  recGears: { color: colors.primary, fontSize: 16, fontWeight: '800', fontFamily: fonts.display, marginTop: 2 },
+  recTitle: { flex: 1, color: colors.text, fontSize: 14, fontWeight: '700', fontFamily: fonts.display },
+  recGears: { color: colors.primary, fontSize: 16, fontWeight: '700', fontFamily: fonts.display, marginTop: 2 },
   recText: { color: colors.textMuted, fontSize: 12.5, lineHeight: 18, marginTop: spacing.s },
   blockInfoPit: { color: colors.warning, fontSize: 12, lineHeight: 17, marginTop: 2 },
   noteCard: { marginTop: spacing.m },
-});
+}));

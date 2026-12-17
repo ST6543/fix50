@@ -295,7 +295,8 @@ export interface UserSettings {
   ai_watch_enabled: boolean;
   language: string;
   units: string;
-  theme: 'dark' | 'light';
+  /** 'auto' volgt het toestel (donker of licht). */
+  theme: 'auto' | 'dark' | 'light';
   updated_at: string;
 }
 

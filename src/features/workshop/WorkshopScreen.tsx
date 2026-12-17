@@ -7,9 +7,9 @@ import { RouteProp, useRoute } from '@react-navigation/native';
 import DiagnosisScreen from '@/features/diagnosis/DiagnosisScreen';
 import MaintenanceScreen from '@/features/maintenance/MaintenanceScreen';
 import { ChatIcon, WrenchIcon } from '@/components/icons';
-import { SegmentSwitch, TabHeader } from '@/components/ui';
+import { SegmentSwitch } from '@/components/ui';
 import SyncBanner from '@/components/SyncBanner';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 
 type Segment = 'diagnose' | 'onderhoud';
 
@@ -30,7 +30,6 @@ export default function WorkshopScreen() {
 
   return (
     <SafeAreaView style={styles.safe} edges={['top']}>
-      <TabHeader title="Werkplaats" />
       {/* Nog niet verzonden wijzigingen — ook zichtbaar op de tab waar ze gemaakt zijn. */}
       <SyncBanner style={styles.banner} />
       <SegmentSwitch segments={segments} value={segment} onChange={setSegment} style={styles.switchRow} />
@@ -39,9 +38,9 @@ export default function WorkshopScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   banner: { marginHorizontal: spacing.xl, marginTop: spacing.s },
-  switchRow: { marginHorizontal: spacing.m, marginTop: spacing.s, marginBottom: spacing.s },
+  switchRow: { marginHorizontal: spacing.m, marginTop: spacing.m, marginBottom: spacing.xs },
   body: { flex: 1 },
-});
+}));

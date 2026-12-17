@@ -9,7 +9,7 @@ import { useScooters } from '@/hooks/useScooters';
 import { useMaintenanceData } from '@/hooks/useAppData';
 import { listRecords, registerMaintenance, updateSchedule } from '@/services/maintenance';
 import { formatDate, formatKmShort, intervalLabel } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 import type { MaintenanceItem, MaintenanceRecord, MaintenanceSchedule } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -168,10 +168,10 @@ export default function MaintenanceDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   title: { color: colors.text, fontWeight: '800', fontSize: 20 },
   meta: { color: colors.textMuted, marginTop: spacing.xs },
   recordDate: { color: colors.text, fontWeight: '600' },
-});
+}));

@@ -16,7 +16,7 @@ import {
   type CostSummary,
 } from '@/lib/costs';
 import { formatDate, formatKm } from '@/lib/format';
-import { colors, fonts, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing, typography } from '@/theme';
 
 const VALIDITY_LOOK = {
   goed: { label: 'Betrouwbaar', tone: 'success' },
@@ -144,7 +144,7 @@ export default function CostsSection({ scooterId }: { scooterId: string }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   headRow: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'flex-start', gap: spacing.m },
   bigValue: {
     fontFamily: fonts.displayBold,
@@ -189,4 +189,4 @@ const styles = StyleSheet.create({
   },
   errorText: { color: colors.danger, fontFamily: fonts.body, fontSize: 13 },
   hint: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 18 },
-});
+}));

@@ -18,7 +18,7 @@ import * as tuningService from '@/services/tuning';
 import { exportTuningPdf } from '@/services/pdf-export';
 import { formatDateTime } from '@/lib/format';
 import { logAppError } from '@/lib/error-log';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 import type { TuningChange } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -180,7 +180,7 @@ export default function TuningHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.l },
   card: { marginBottom: spacing.m },
@@ -193,4 +193,4 @@ const styles = StyleSheet.create({
   notes: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
   nextStep: { color: colors.primary, fontSize: 13, lineHeight: 18, marginTop: 4, fontWeight: '600' },
   note: { color: colors.text, fontSize: 12.5, lineHeight: 18, marginBottom: spacing.m },
-});
+}));

@@ -6,7 +6,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { PrimaryButton, FieldInput, LinkButton, ErrorText } from '@/features/auth/auth-ui';
 import { useAuth } from '@/hooks/useAuth';
-import { colors, fonts, layout, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, spacing } from '@/theme';
 import type { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'Auth'>;
@@ -107,7 +107,7 @@ export default function LoginScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
@@ -139,4 +139,4 @@ const styles = StyleSheet.create({
   googleLabel: { color: colors.text, fontSize: 16, fontWeight: '600', fontFamily: fonts.bodySemiBold },
   footer: { textAlign: 'center', fontSize: 14, color: colors.textMuted, fontFamily: fonts.body },
   footerLink: { color: colors.primary, fontWeight: '600', fontFamily: fonts.bodySemiBold },
-});
+}));

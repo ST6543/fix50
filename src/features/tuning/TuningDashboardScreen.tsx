@@ -31,7 +31,7 @@ import {
   type RunSlice,
 } from '@/lib/tuning-progress';
 import { formatSeconds, formatSpeed } from '@/lib/format';
-import { colors, fonts, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing } from '@/theme';
 import type { PerformanceRun, TuningSetup } from '@/types';
 
 type Nav = AppNav;
@@ -260,12 +260,12 @@ export default function TuningDashboardScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   hero: { marginBottom: spacing.m },
   eyebrow: { color: colors.primary, fontSize: 10.5, fontWeight: '800', letterSpacing: 1.4 },
-  heroTitle: { color: colors.text, fontSize: 22, fontWeight: '800', fontFamily: fonts.display, marginTop: 2 },
+  heroTitle: { color: colors.text, fontSize: 22, fontWeight: '700', fontFamily: fonts.display, marginTop: 2 },
   heroSub: { color: colors.textMuted, fontSize: 12.5, marginTop: 2 },
   statsGrid: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
   chartCard: { marginBottom: spacing.m },
@@ -279,4 +279,4 @@ const styles = StyleSheet.create({
   setupStats: { flexDirection: 'row', gap: spacing.m, marginTop: spacing.s, flexWrap: 'wrap' },
   setupStat: { color: colors.textMuted, fontSize: 12.5 },
   tilesRow: { flexDirection: 'row', gap: spacing.s, marginBottom: spacing.s },
-});
+}));

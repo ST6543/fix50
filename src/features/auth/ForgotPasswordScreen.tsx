@@ -6,7 +6,7 @@ import { NativeStackScreenProps } from '@react-navigation/native-stack';
 
 import { PrimaryButton, FieldInput, LinkButton, ErrorText } from '@/features/auth/auth-ui';
 import { requestPasswordReset } from '@/services/auth';
-import { colors, fonts, layout, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, spacing } from '@/theme';
 import type { RootStackParamList } from '@/navigation/types';
 
 type Props = NativeStackScreenProps<RootStackParamList, 'ForgotPassword'>;
@@ -72,7 +72,7 @@ export default function ForgotPasswordScreen({ navigation }: Props) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
@@ -92,4 +92,4 @@ const styles = StyleSheet.create({
     fontFamily: fonts.displayBold,
   },
   sub: { fontSize: 14, color: colors.textMuted, marginTop: 4, lineHeight: 20, fontFamily: fonts.body },
-});
+}));

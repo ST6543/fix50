@@ -29,7 +29,7 @@ import { useScooters } from '@/hooks/useScooters';
 import { scooterContextLabel } from '@/lib/format';
 import { useTuningData } from '@/hooks/useAppData';
 import * as tuningService from '@/services/tuning';
-import { colors, fonts, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing } from '@/theme';
 import type { TuningSetup } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -55,6 +55,10 @@ export default function TuningScreen({ embedded = false }: { embedded?: boolean 
     { label: 'Dashboard', sub: 'Voortgang van je tuning', icon: TrendingUpIcon, route: 'TuningDashboard' },
     { label: 'Simulator', sub: 'Sproeier en uitlaat doorrekenen', icon: TimerIcon, route: 'TuningSimulator' },
     { label: 'Carburateurdiagram', sub: 'Onderdelen en doorsnedes', icon: SlidersIcon, route: 'CarbDiagram' },
+    { label: 'Symptoom-diagnose', sub: 'Afstelrichting bij wat je merkt', icon: SlidersIcon, route: 'Symptom' },
+    { label: 'CVT-onderdelen', sub: 'Variateur, drukveer, snaar en trekveren', icon: WrenchIcon, route: 'CvtParts' },
+    { label: 'Afstelkaart', sub: 'Per gasstand: wat stel je af?', icon: ClipboardIcon, route: 'Afstelkaart' },
+    { label: 'Bougie scannen', sub: 'Foto-analyse en bougiekleur', icon: GaugeIcon, route: 'PlugScan' },
   ];
 
   useFocusEffect(
@@ -200,7 +204,7 @@ export default function TuningScreen({ embedded = false }: { embedded?: boolean 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, paddingBottom: spacing.xxl },
   setupGrid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.m },
@@ -236,6 +240,6 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
   },
   toolText: { flex: 1 },
-  toolLabel: { color: colors.text, fontFamily: fonts.display, fontSize: 14.5, fontWeight: '600' },
+  toolLabel: { color: colors.text, fontFamily: fonts.display, fontSize: 14.5, fontWeight: '700' },
   toolSub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 1 },
-});
+}));

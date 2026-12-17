@@ -10,7 +10,7 @@ import { useScooters } from '@/hooks/useScooters';
 import { useTuningData } from '@/hooks/useAppData';
 import * as tuningService from '@/services/tuning';
 import * as scootersService from '@/services/scooters';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 type RouteParams = { SetupDetail: { setupId?: string } };
@@ -177,9 +177,9 @@ export default function SetupDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   fieldLabel: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.xs },
   addRow: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
-});
+}));

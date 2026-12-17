@@ -17,7 +17,7 @@ import Svg, { Circle } from 'react-native-svg';
 
 import { PressableScale } from '@/components/motion';
 import { AlertCircleIcon, ArrowRightIcon } from '@/components/icons';
-import { colors, fonts, layout, radii, shadows, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, radii, shadows, spacing, typography } from '@/theme';
 import type { IconProps } from '@/components/icons';
 
 // ── Eyebrow — uppercase micro-label (Stitch-signatuur) ───────
@@ -96,7 +96,7 @@ export function Button({
     variant === 'primary'
       ? colors.primary
       : variant === 'danger'
-        ? 'rgba(239,68,68,0.10)'
+        ? colors.dangerSubtle
         : variant === 'secondary'
           ? colors.surfaceAlt
           : 'transparent';
@@ -163,14 +163,17 @@ export function Card({
 // ── IconTile — getint vierkant met border (Stitch icon-tiles) ──
 export type IconTone = 'primary' | 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
-const iconTones: Record<IconTone, { bg: string; fg: string; border: string }> = {
-  primary: { bg: colors.primarySubtle, fg: colors.primary, border: colors.primaryBorder },
-  neutral: { bg: colors.surfaceHigh, fg: colors.textMuted, border: colors.border },
-  success: { bg: colors.successSubtle, fg: colors.success, border: colors.successBorder },
-  warning: { bg: 'rgba(250,204,21,0.12)', fg: colors.warning, border: 'rgba(250,204,21,0.3)' },
-  danger: { bg: 'rgba(239,68,68,0.12)', fg: colors.danger, border: 'rgba(239,68,68,0.3)' },
-  info: { bg: 'rgba(56,189,248,0.12)', fg: colors.info, border: 'rgba(56,189,248,0.3)' },
-};
+/** Tinten uit het actieve palet; per render opgehaald zodat licht/donker meekleurt. */
+function iconTones(): Record<IconTone, { bg: string; fg: string; border: string }> {
+  return {
+    primary: { bg: colors.primarySubtle, fg: colors.primary, border: colors.primaryBorder },
+    neutral: { bg: colors.surfaceHigh, fg: colors.textMuted, border: colors.border },
+    success: { bg: colors.successSubtle, fg: colors.success, border: colors.successBorder },
+    warning: { bg: colors.warningSubtle, fg: colors.warning, border: colors.warningBorder },
+    danger: { bg: colors.dangerSubtle, fg: colors.danger, border: colors.dangerBorder },
+    info: { bg: colors.infoSubtle, fg: colors.info, border: colors.infoBorder },
+  };
+}
 
 export function IconTile({
   children,
@@ -185,7 +188,7 @@ export function IconTile({
   radius?: number;
   style?: StyleProp<ViewStyle>;
 }) {
-  const t = iconTones[tone];
+  const t = iconTones()[tone];
   return (
     <View
       style={[
@@ -226,7 +229,7 @@ export function StatTile({
   const body = (
     <View style={styles.statRow}>
       <IconTile tone={tone} size={34} radius={10}>
-        {React.createElement(icon, { size: 17, color: iconTones[tone].fg })}
+        {React.createElement(icon, { size: 17, color: iconTones()[tone].fg })}
       </IconTile>
       <View style={styles.statCol}>
         <Text style={typography.eyebrow} numberOfLines={1}>
@@ -602,13 +605,15 @@ export function Chip({
 // ── Badge ────────────────────────────────────────────────────
 type BadgeTone = 'neutral' | 'success' | 'warning' | 'danger' | 'info';
 
-const badgeTones: Record<BadgeTone, { bg: string; fg: string; border: string }> = {
-  neutral: { bg: colors.surfaceHigh, fg: colors.textMuted, border: colors.border },
-  success: { bg: 'rgba(34,197,94,0.13)', fg: colors.success, border: 'rgba(34,197,94,0.3)' },
-  warning: { bg: 'rgba(250,204,21,0.12)', fg: colors.warning, border: 'rgba(250,204,21,0.3)' },
-  danger: { bg: 'rgba(239,68,68,0.13)', fg: colors.danger, border: 'rgba(239,68,68,0.32)' },
-  info: { bg: 'rgba(56,189,248,0.12)', fg: colors.info, border: 'rgba(56,189,248,0.3)' },
-};
+function badgeTones(): Record<BadgeTone, { bg: string; fg: string; border: string }> {
+  return {
+    neutral: { bg: colors.surfaceHigh, fg: colors.textMuted, border: colors.border },
+    success: { bg: colors.successSubtle, fg: colors.success, border: colors.successBorder },
+    warning: { bg: colors.warningSubtle, fg: colors.warning, border: colors.warningBorder },
+    danger: { bg: colors.dangerSubtle, fg: colors.danger, border: colors.dangerBorder },
+    info: { bg: colors.infoSubtle, fg: colors.info, border: colors.infoBorder },
+  };
+}
 
 export function Badge({
   label,
@@ -620,7 +625,7 @@ export function Badge({
   /** Klein gekleurd stipje vóór het label — status in één oogopslag. */
   dot?: boolean;
 }) {
-  const t = badgeTones[tone];
+  const t = badgeTones()[tone];
   return (
     <View style={[styles.badge, { backgroundColor: t.bg, borderColor: t.border }]}>
       {dot ? <View style={[styles.badgeDot, { backgroundColor: t.fg }]} /> : null}
@@ -653,7 +658,7 @@ export function EmptyState({
   return (
     <View style={styles.empty}>
       <IconTile tone={tone} size={56} radius={16}>
-        {React.createElement(icon, { size: 24, color: iconTones[tone].fg })}
+        {React.createElement(icon, { size: 24, color: iconTones()[tone].fg })}
       </IconTile>
       <Text style={[typography.subheading, { textAlign: 'center', marginTop: spacing.l }]}>{title}</Text>
       {subtitle ? (
@@ -812,7 +817,7 @@ export function ChipRow({ children }: { children: React.ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   eyebrowBlock: { marginBottom: spacing.s },
   pageHead: {
     flexDirection: 'row',
@@ -841,7 +846,7 @@ const styles = StyleSheet.create({
   buttonTinted: { borderWidth: 1, borderColor: colors.border },
   buttonInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
   buttonIcon: { marginRight: spacing.s },
-  buttonLabel: { fontFamily: fonts.display, fontSize: 15, fontWeight: '600', letterSpacing: 0.3 },
+  buttonLabel: { fontFamily: fonts.display, fontSize: 15, fontWeight: '700', letterSpacing: 0.3 },
   card: {
     backgroundColor: colors.surface,
     borderRadius: radii.l,
@@ -937,7 +942,7 @@ const styles = StyleSheet.create({
     alignSelf: 'flex-start',
   },
   badgeDot: { width: 5, height: 5, borderRadius: 3 },
-  badgeLabel: { fontFamily: fonts.display, fontSize: 11.5, fontWeight: '600', letterSpacing: 0.4 },
+  badgeLabel: { fontFamily: fonts.display, fontSize: 11.5, fontWeight: '700', letterSpacing: 0.4 },
   errorText: { color: colors.danger, fontFamily: fonts.body, fontSize: 13, marginTop: spacing.xs },
   empty: { alignItems: 'center', paddingVertical: spacing.xxl, paddingHorizontal: spacing.xl },
   loading: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xxl },
@@ -945,7 +950,7 @@ const styles = StyleSheet.create({
   tabHeaderTitle: {
     fontFamily: fonts.display,
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 1,
     textTransform: 'uppercase',
     color: colors.textSubtle,
@@ -993,7 +998,7 @@ const styles = StyleSheet.create({
   },
   segmentActive: { backgroundColor: colors.primarySubtle, borderWidth: 1, borderColor: colors.primaryBorder },
   segmentInner: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 6, minWidth: 0 },
-  segmentLabel: { fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600', letterSpacing: 0.2, color: colors.textMuted, flexShrink: 1 },
+  segmentLabel: { fontFamily: fonts.display, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.2, color: colors.textMuted, flexShrink: 1 },
   segmentLabelActive: { color: colors.primary },
   chipRow: { paddingHorizontal: spacing.l, paddingVertical: spacing.s },
   slider: { marginTop: spacing.m },
@@ -1033,4 +1038,4 @@ const styles = StyleSheet.create({
   sliderScaleText: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11 },
   sliderTargetText: { color: colors.textMuted, fontFamily: fonts.bodySemiBold, fontSize: 11, fontWeight: '600' },
   sliderHint: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, lineHeight: 17, marginTop: spacing.xs },
-});
+}));

@@ -13,7 +13,7 @@ import { useScooters } from '@/hooks/useScooters';
 import { CHAT_QUICK_ACTIONS } from '@/constants/branding';
 import * as chatService from '@/services/chat';
 import { activityLast7Days, scooterContextLabel, timeAgo } from '@/lib/format';
-import { colors, fonts, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing, typography } from '@/theme';
 import type { ChatSession } from '@/types';
 
 type Nav = AppNav;
@@ -194,7 +194,7 @@ export default function DiagnosisScreen({ embedded = false }: { embedded?: boole
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, paddingBottom: spacing.xxl },
   heroValueRow: { marginTop: spacing.xs },
@@ -226,7 +226,7 @@ const styles = StyleSheet.create({
   heroSplitDivider: { width: 1, height: 28, backgroundColor: colors.borderSoft },
   chartCard: { paddingVertical: spacing.l },
   hint: { color: colors.textMuted, textAlign: 'center', paddingVertical: spacing.l },
-  loadErrorCard: { marginTop: spacing.m, borderColor: 'rgba(239,68,68,0.32)' },
+  loadErrorCard: { marginTop: spacing.m, borderColor: colors.dangerBorder },
   loadErrorTitle: {
     color: colors.danger,
     fontFamily: fonts.bodySemiBold,
@@ -250,7 +250,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontFamily: fonts.display,
     fontSize: 12.5,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 1,
     marginTop: spacing.xl,
     marginBottom: spacing.s,
@@ -259,4 +259,4 @@ const styles = StyleSheet.create({
   chipsWrap: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s },
   historyTitle: { color: colors.text, fontWeight: '700' },
   historySub: { color: colors.textMuted, fontSize: 13, marginTop: 2 },
-});
+}));

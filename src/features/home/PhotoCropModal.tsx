@@ -12,7 +12,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Image, Modal, PanResponder, StyleSheet, Text, View, useWindowDimensions } from 'react-native';
 
 import { Button, Slider } from '@/components/ui';
-import { colors, fonts, layout, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, radii, spacing } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 /** Breedte/hoogte van de hero-foto: volle kaartbreedte, 240 px hoog. */
@@ -259,7 +259,7 @@ export function PhotoCropModal({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   backdrop: {
     flex: 1,
     backgroundColor: 'rgba(6,7,9,0.86)',
@@ -280,10 +280,11 @@ const styles = StyleSheet.create({
   },
   title: { fontFamily: fonts.displayBold, fontSize: 20, fontWeight: '700', color: colors.text, letterSpacing: -0.3 },
   subtitle: { fontFamily: fonts.body, fontSize: 13, color: colors.textMuted, textAlign: 'center' },
-  viewport: { backgroundColor: colors.background },
+  // Het bijsnijvlak blijft donker, ook in licht thema, zodat de witte hulplijnen zichtbaar zijn.
+  viewport: { backgroundColor: colors.backgroundTop },
   guideV: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.22)' },
   guideH: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth, backgroundColor: 'rgba(255,255,255,0.22)' },
   zoomWrap: { alignSelf: 'stretch' },
   actions: { flexDirection: 'row', gap: spacing.s, alignSelf: 'stretch', marginTop: spacing.xs },
   actionButton: { flex: 1 },
-});
+}));

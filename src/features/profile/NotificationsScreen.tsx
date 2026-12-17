@@ -11,7 +11,7 @@ import { useMaintenanceData } from '@/hooks/useAppData';
 import { enablePush, listNotifications, markRead } from '@/services/notifications';
 import { resolveNotificationTarget } from '@/lib/notification-links';
 import { timeAgo } from '@/lib/format';
-import { colors, fonts, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing } from '@/theme';
 import type { AppNav } from '@/navigation/types';
 import type { AppNotification } from '@/types';
 
@@ -171,7 +171,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   header: {
     flexDirection: 'row',
@@ -206,7 +206,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fonts.display,
     fontSize: 12,
-    fontWeight: '600',
+    fontWeight: '700',
     marginTop: spacing.xs,
   },
-});
+}));

@@ -28,7 +28,7 @@ import { useScooters } from '@/hooks/useScooters';
 import { addFuelLog, computeFuelStats, deleteFuelLog, formatCents, formatKmPerLiter, formatLPer100km, listFuelLogs } from '@/services/fuel';
 import { fuelLogSchema, eurosToCents, euroSchema } from '@/lib/validation';
 import { formatDate, scooterContextLabel } from '@/lib/format';
-import { colors, fonts, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing, typography } from '@/theme';
 import type { FuelLog } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -431,7 +431,7 @@ export default function FuelScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   errorScreen: { flex: 1, backgroundColor: colors.background },
   queuedNote: {
     color: colors.warning,
@@ -463,6 +463,6 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.l,
   },
   rowDivider: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
-  rowTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 14.5, fontWeight: '600' },
+  rowTitle: { color: colors.text, fontFamily: fonts.display, fontSize: 14.5, fontWeight: '700' },
   rowSub: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 1 },
-});
+}));

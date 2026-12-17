@@ -14,7 +14,7 @@ import * as tuningService from '@/services/tuning';
 import { jetRunLinkLine, runDeleteNotice } from '@/lib/jet-log';
 import { useScooters } from '@/hooks/useScooters';
 import { formatDateTime, formatDistance, formatSeconds, formatSpeed } from '@/lib/format';
-import { colors, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, spacing, typography } from '@/theme';
 import type { PerformanceRun, TuningChange } from '@/types';
 
 export default function PerformanceResultScreen() {
@@ -180,7 +180,7 @@ export default function PerformanceResultScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   date: { color: colors.textMuted, marginBottom: spacing.xs },
@@ -206,4 +206,4 @@ const styles = StyleSheet.create({
   deleteError: { color: colors.danger, fontSize: 13, lineHeight: 19, marginTop: spacing.xs },
   deleteActions: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
   deleteBtn: { flex: 1 },
-});
+}));

@@ -10,6 +10,7 @@ import { Platform } from 'react-native';
 import { query } from './api';
 import { cacheGet, cacheSet } from './offline-cache';
 import { supabase } from '@/lib/supabase';
+import { colors } from '@/theme';
 import {
   DEFAULT_REMINDER_KM,
   localReminderCandidates,
@@ -90,7 +91,7 @@ export async function registerPushToken(): Promise<boolean> {
       await Notifications.setNotificationChannelAsync('onderhoud', {
         name: 'Onderhoud',
         importance: Notifications.AndroidImportance.HIGH,
-        lightColor: '#FF6B00',
+        lightColor: colors.primary,
       });
     }
     return true;

@@ -15,7 +15,7 @@ import { ENGINE_FAMILIES, FUEL_SYSTEMS, type EngineFamily } from '@/constants/br
 import { isBelowLastService, kmBehindMessage, lastServiceKmFromRecords } from '@/lib/km-history';
 import { scooterSchema, type ScooterInput } from '@/lib/validation';
 import { dailyFromWeekly, weeklyFromDaily } from '@/lib/km-estimate';
-import { colors, fonts, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 type RouteParams = { EditScooter: { scooterId?: string } };
@@ -421,7 +421,7 @@ export default function EditScooterScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   photoRow: { flexDirection: 'row', gap: spacing.m, alignItems: 'center' },
@@ -433,4 +433,4 @@ const styles = StyleSheet.create({
   photoMessageError: { color: colors.danger },
   fieldLabel: { color: colors.textMuted, fontSize: 13, marginTop: spacing.m, marginBottom: spacing.xs },
   fieldHint: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17, marginTop: spacing.xs, marginBottom: spacing.m },
-});
+}));

@@ -6,7 +6,7 @@ import { useFocusEffect } from '@react-navigation/native';
 
 import { Button, Card, Chip, ChipRow, Loading, SectionTitle } from '@/components/ui';
 import { getUserSettings, updateUserSettings } from '@/services/notifications';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 
 interface Settings {
   push_enabled: boolean;
@@ -127,7 +127,7 @@ export default function SettingsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   switchRow: {
@@ -140,4 +140,4 @@ const styles = StyleSheet.create({
   label: { color: colors.textMuted, fontSize: 13, marginBottom: spacing.xs, marginTop: spacing.s },
   hint: { color: colors.textMuted, fontSize: 12, marginTop: spacing.s },
   body: { color: colors.textMuted },
-});
+}));

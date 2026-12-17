@@ -30,7 +30,7 @@ import {
   scooterContextLabel,
   timeAgo,
 } from '@/lib/format';
-import { colors, fonts, radii, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing, typography } from '@/theme';
 
 type Nav = AppNav;
 
@@ -244,7 +244,7 @@ export default function PerformanceScreen({ embedded = false }: { embedded?: boo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.xl, paddingBottom: spacing.xxl, gap: spacing.m },
   safety: { flexDirection: 'row', alignItems: 'center', gap: spacing.m, padding: spacing.m },
@@ -264,7 +264,7 @@ const styles = StyleSheet.create({
     color: colors.textMuted,
     fontFamily: fonts.display,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     marginBottom: 8,
   },
   /** Delta-chip: groen = verbeterd, geel = verslechterd, neutraal = gelijk. */
@@ -277,16 +277,16 @@ const styles = StyleSheet.create({
     borderWidth: 1,
   },
   deltaChipSuccess: { backgroundColor: colors.successSubtle, borderColor: colors.successBorder },
-  deltaChipWarning: { backgroundColor: 'rgba(250,204,21,0.12)', borderColor: 'rgba(250,204,21,0.32)' },
+  deltaChipWarning: { backgroundColor: colors.warningSubtle, borderColor: colors.warningBorder },
   deltaChipNeutral: { backgroundColor: colors.surfaceAlt, borderColor: colors.borderSoft },
-  deltaLabel: { fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600' },
+  deltaLabel: { fontFamily: fonts.display, fontSize: 12.5, fontWeight: '700' },
   deltaSuccess: { color: colors.success },
   deltaWarning: { color: colors.warning },
   deltaNeutral: { color: colors.textMuted },
   metricCaption: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5 },
   curve: { gap: spacing.s },
   curveHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  curveTag: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12.5, fontWeight: '600', letterSpacing: 0.4 },
+  curveTag: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12.5, fontWeight: '700', letterSpacing: 0.4 },
   note: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, lineHeight: 17 },
   runsCard: { padding: 0, overflow: 'hidden' },
   runRow: {
@@ -299,8 +299,8 @@ const styles = StyleSheet.create({
   },
   runDivider: { borderBottomWidth: 1, borderBottomColor: colors.borderSoft },
   runMain: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 13 },
-  runStrong: { color: colors.text, fontFamily: fonts.display, fontWeight: '600' },
+  runStrong: { color: colors.text, fontFamily: fonts.display, fontWeight: '700' },
   runMeta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 1 },
   privacy: { flexDirection: 'row', alignItems: 'center', gap: spacing.s, paddingHorizontal: 2, paddingVertical: spacing.xs },
   privacyText: { flex: 1, color: colors.textMuted, fontFamily: fonts.body, fontSize: 12.5, lineHeight: 17 },
-});
+}));

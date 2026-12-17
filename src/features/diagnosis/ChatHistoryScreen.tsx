@@ -11,7 +11,7 @@ import { FadeInView } from '@/components/motion';
 import { ChatIcon } from '@/components/icons';
 import * as chatService from '@/services/chat';
 import { activityLast7Days, formatDateTime } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 import type { ChatSession } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -117,7 +117,7 @@ export default function ChatHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.l, paddingBottom: spacing.xxl },
   summaryCard: { paddingVertical: spacing.l, marginBottom: spacing.xl },
@@ -126,4 +126,4 @@ const styles = StyleSheet.create({
   date: { color: colors.textMuted, fontSize: 12, marginTop: 2, marginBottom: spacing.s },
   row: { flexDirection: 'row', gap: spacing.s },
   btn: { flex: 1, minHeight: 40 },
-});
+}));

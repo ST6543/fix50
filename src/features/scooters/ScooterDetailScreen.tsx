@@ -13,7 +13,7 @@ import { listRecords } from '@/services/maintenance';
 import { isBelowLastService, kmBehindMessage, lastServiceKmFromRecords } from '@/lib/km-history';
 import { kmUpdateSchema } from '@/lib/validation';
 import { formatDate, formatKm } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 type RouteParams = { ScooterDetail: { scooterId: string } };
@@ -186,7 +186,7 @@ export default function ScooterDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   name: { color: colors.text, fontWeight: '800', fontSize: 22 },
@@ -205,4 +205,4 @@ const styles = StyleSheet.create({
   setupKey: { color: colors.textMuted },
   setupValue: { color: colors.text, fontWeight: '600' },
   body: { color: colors.text, padding: spacing.xl },
-});
+}));

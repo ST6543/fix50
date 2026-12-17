@@ -9,7 +9,8 @@ import {
   subscribeToAlerts,
   type AlertButton,
 } from '@/lib/alert';
-import { colors, fonts, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing } from '@/theme';
+import { useTheme } from '@/theme/ThemeProvider';
 
 function buttonColor(button: AlertButton): string {
   if (button.style === 'destructive') return colors.danger;
@@ -18,6 +19,7 @@ function buttonColor(button: AlertButton): string {
 }
 
 export default function AppDialogHost() {
+  useTheme();
   const alerts = useSyncExternalStore(subscribeToAlerts, getAlertQueue, getAlertQueue);
   if (Platform.OS !== 'web') return null;
 
@@ -64,7 +66,7 @@ export default function AppDialogHost() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   backdrop: {
     flex: 1,
     backgroundColor: colors.overlay,
@@ -109,7 +111,7 @@ const styles = StyleSheet.create({
   buttonText: {
     fontFamily: fonts.display,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0.2,
   },
-});
+}));

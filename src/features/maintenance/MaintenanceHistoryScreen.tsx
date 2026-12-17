@@ -39,7 +39,7 @@ import {
 } from '@/lib/invoice-selection';
 import { formatDate, formatDateTime, formatKm } from '@/lib/format';
 import { logAppError } from '@/lib/error-log';
-import { colors, fonts, radii, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing, typography } from '@/theme';
 import type { MaintenanceRecord } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -454,7 +454,7 @@ export default function MaintenanceHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.l, paddingBottom: spacing.xxl },
   summary: { marginBottom: spacing.m },
@@ -474,7 +474,7 @@ const styles = StyleSheet.create({
     color: colors.text,
     fontFamily: fonts.display,
     fontSize: 13.5,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0.2,
   },
   invoiceMeta: { color: colors.textMuted, fontFamily: fonts.body, fontSize: 12, marginTop: 2 },
@@ -486,7 +486,7 @@ const styles = StyleSheet.create({
     paddingHorizontal: spacing.m,
     paddingVertical: 6,
   },
-  reprintLabel: { color: colors.primary, fontFamily: fonts.display, fontSize: 12, fontWeight: '600' },
+  reprintLabel: { color: colors.primary, fontFamily: fonts.display, fontSize: 12, fontWeight: '700' },
   invoiceHint: {
     color: colors.textSubtle,
     fontFamily: fonts.body,
@@ -552,4 +552,4 @@ const styles = StyleSheet.create({
   },
   modalActions: { flexDirection: 'row', gap: spacing.s, marginTop: spacing.m },
   modalHint: { color: colors.textSubtle, fontFamily: fonts.body, fontSize: 11.5, marginTop: spacing.m, lineHeight: 16 },
-});
+}));

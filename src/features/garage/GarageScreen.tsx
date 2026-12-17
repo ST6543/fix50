@@ -9,7 +9,7 @@ import PerformanceScreen from '@/features/performance/PerformanceScreen';
 import FuelScreen from '@/features/fuel/FuelScreen';
 import { SegmentSwitch, TabHeader } from '@/components/ui';
 import SyncBanner from '@/components/SyncBanner';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 
 type Segment = 'tuning' | 'gpstest' | 'tankbeurten';
 
@@ -50,9 +50,9 @@ export default function GarageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   banner: { marginHorizontal: spacing.xl, marginTop: spacing.s },
   switchRow: { marginHorizontal: spacing.m, marginTop: spacing.s, marginBottom: spacing.s },
   body: { flex: 1 },
-});
+}));

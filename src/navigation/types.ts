@@ -8,6 +8,7 @@ export type RootStackParamList = {
   Register: undefined;
   ForgotPassword: undefined;
   Onboarding: undefined;
+  Status: undefined;
   /** Met `{ screen, params }` open je een tabblad, bijv. de Garage op tankbeurten. */
   Main: NavigatorScreenParams<MainTabParamList> | undefined;
   Account: undefined;
@@ -16,13 +17,18 @@ export type RootStackParamList = {
   ChatHistory: undefined;
   MaintenanceDetail: { scheduleId: string };
   MaintenanceHistory: undefined;
-  AddMaintenance: undefined;
+  AddMaintenance: { itemId?: string } | undefined;
   SetupDetail: { setupId?: string } | undefined;
   /** `circuit` komt van het carburateurdiagram: open de simulator op dat gasbereik. */
   Afstel: { circuit?: 'idle' | 'mid' | 'full'; partLabel?: string } | undefined;
   TuningDashboard: undefined;
   TuningSimulator: undefined;
   CarbDiagram: undefined;
+  Symptom: undefined;
+  CvtParts: undefined;
+  Afstelkaart: undefined;
+  PlugScan: undefined;
+  PlugRead: undefined;
   Gearing: undefined;
   EngineDatabase: undefined;
   TuningHistory: undefined;

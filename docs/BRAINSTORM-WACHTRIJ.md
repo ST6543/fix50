@@ -44,7 +44,7 @@ wordt gebouwd zonder dat de gebruiker erom vraagt.
 
 ## 2. Rekengetallen hard afdwingen, niet alleen vragen
 
-- **Prioriteit:** 2 · **Status:** `bezig` (code klaar, checks groen; nog niet gedeployed of live gezien)
+- **Prioriteit:** 2 · **Status:** `bezig` (gedeployed op 2026-12-14; nog niet live gezien)
 - **Waarom:** `calcReminder` is een hint. `checkAnswer` controleert niet of de
   getallen uit REKENTOOLS echt in het antwoord staan. Het model kan dus nog
   steeds een eigen getal noemen. Dit is de kern van het oorspronkelijke probleem
@@ -182,4 +182,5 @@ wordt gebouwd zonder dat de gebruiker erom vraagt.
 | 2026-12-13 | Wachtrij aangemaakt met 12 taken uit de brainstormsessie over de diagnose-chat. |
 | 2026-12-13 | Taak 1 gebouwd: terugval noemt de checks, de berekende getallen en de volgende check; `callAi` herhaalt een tijdelijke fout één keer. `tsc` en 634 jest-tests groen. Nog niet gedeployed. |
 | 2026-12-14 | Taak 1 gecommit (`7f6a785`), gepusht en gedeployed naar `gdjargpxcdgciusycyya`. Live nog niet gezien: taak blijft `bezig`. |
+| 2026-12-14 | Taak 2 gecommit (`32cba7e`), gepusht en gedeployed. Live nog niet gezien: taak blijft `bezig`. |
 | 2026-12-14 | Taak 2 gebouwd: `checkAnswer` keurt een rekenvraag af als het berekende getal ontbreekt (`calc_missing`); na de herstelronde zet de server de getallen zelf vooraan in het antwoord. `tsc` en 640 jest-tests groen. Nog niet gedeployed. |

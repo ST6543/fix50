@@ -10,7 +10,7 @@ import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 
 import { getActiveScreen } from '@/lib/active-screen';
 import { logAppError } from '@/lib/error-log';
-import { colors, fonts, layout, radii, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, radii, spacing, typography } from '@/theme';
 
 interface Props {
   children: React.ReactNode;
@@ -78,7 +78,7 @@ export class ErrorBoundary extends React.Component<Props, State> {
 
 export default ErrorBoundary;
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   screen: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
@@ -122,7 +122,7 @@ const styles = StyleSheet.create({
   detailMeta: {
     fontFamily: fonts.display,
     fontSize: 11,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0.6,
     textTransform: 'uppercase',
     color: colors.textSubtle,
@@ -140,8 +140,8 @@ const styles = StyleSheet.create({
   retryLabel: {
     fontFamily: fonts.display,
     fontSize: 15,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0.3,
     color: colors.onPrimary,
   },
-});
+}));

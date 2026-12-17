@@ -20,7 +20,7 @@ import {
 } from '@/lib/jet-log';
 import * as tuningService from '@/services/tuning';
 import { formatDateTime } from '@/lib/format';
-import { colors, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, radii, spacing } from '@/theme';
 import type { TuningChange } from '@/types';
 
 /** Eén regel binnen een correctie: de oorspronkelijke waarden plus zijn eigen volgende stap. */
@@ -403,7 +403,7 @@ export function JetChangeCard({
   return <Card style={styles.card}>{content}</Card>;
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   card: { marginBottom: spacing.m },
   part: { color: colors.text, fontWeight: '700', fontSize: 16 },
   partRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: spacing.s },
@@ -436,7 +436,7 @@ const styles = StyleSheet.create({
     paddingVertical: spacing.xs,
   },
   chipText: { color: colors.primary, fontWeight: '800', fontSize: 13 },
-  deleteChip: { borderColor: 'rgba(239,68,68,0.45)', backgroundColor: 'rgba(239,68,68,0.10)' },
+  deleteChip: { borderColor: colors.dangerBorder, backgroundColor: colors.dangerSubtle },
   deleteChipText: { color: colors.danger },
   editBlock: { marginTop: spacing.s, borderTopWidth: 1, borderTopColor: colors.borderSoft, paddingTop: spacing.s },
   editRow: { marginTop: spacing.s },
@@ -460,4 +460,4 @@ const styles = StyleSheet.create({
     gap: spacing.xs,
   },
   undoText: { color: colors.text, fontSize: 12.5, lineHeight: 18 },
-});
+}));

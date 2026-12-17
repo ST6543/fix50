@@ -175,6 +175,83 @@ export const CARB_DIAGNOSES: CarbDiagnosis[] = [
   },
 ];
 
+/** Symptoom-diagnose: wat merkt de rijder, en welke mengselrichting hoort daarbij? */
+export interface MixtureSymptom {
+  id: string;
+  label: string;
+  title: string;
+  advice: string;
+  /** Positie op de schaal 0 = te arm, 50 = goed, 100 = te rijk. */
+  position: number;
+  /** Welk onderdeel je aanpast als je de richting toepast. */
+  part: 'Hoofdsproeier' | 'Stationairsproeier';
+  /** Aantal maten groter (+) of kleiner (-). */
+  delta: number;
+}
+
+export const MIXTURE_SYMPTOMS: MixtureSymptom[] = [
+  {
+    id: 'hakkelt-volgas',
+    label: 'Hakkelt op vol gas',
+    title: 'Mengsel te arm bij vol gas',
+    advice:
+      'Probeer de hoofdsproeier een maat groter. Stel één ding tegelijk af en meet daarna opnieuw.',
+    position: 18,
+    part: 'Hoofdsproeier',
+    delta: 1,
+  },
+  {
+    id: 'bougie-wit',
+    label: 'Bougie wit',
+    title: 'Mengsel te arm — bougie te heet',
+    advice:
+      'Monteer een grotere hoofdsproeier en controleer op valse lucht. Rijd niet verder met een witte bougie.',
+    position: 10,
+    part: 'Hoofdsproeier',
+    delta: 1,
+  },
+  {
+    id: 'zwarte-rook',
+    label: 'Zwarte rook',
+    title: 'Mengsel te rijk',
+    advice:
+      'Controleer of de choke volledig sluit. Test daarna één sproeiermaat kleiner.',
+    position: 86,
+    part: 'Hoofdsproeier',
+    delta: -1,
+  },
+  {
+    id: 'wordt-snel-heet',
+    label: 'Wordt snel heet',
+    title: 'Mengsel te arm — warmterisico',
+    advice:
+      'Stop met volgas testen. Controleer valse lucht en brandstoftoevoer, monteer daarna een grotere hoofdsproeier.',
+    position: 14,
+    part: 'Hoofdsproeier',
+    delta: 1,
+  },
+  {
+    id: 'stationair-slingert',
+    label: 'Stationair slingert',
+    title: 'Stationair mengsel te arm of valse lucht',
+    advice:
+      'Controleer eerst op valse lucht. Is die in orde, probeer dan een grotere stationairsproeier en test stationair opnieuw.',
+    position: 30,
+    part: 'Stationairsproeier',
+    delta: 1,
+  },
+  {
+    id: 'slecht-trekken',
+    label: 'Slecht trekken',
+    title: 'Mogelijk te arm bij optrekken',
+    advice:
+      'Controleer valse lucht en bougiekleur. Is de bougie wit, monteer dan één maat grotere hoofdsproeier en test opnieuw.',
+    position: 38,
+    part: 'Hoofdsproeier',
+    delta: 1,
+  },
+];
+
 /** Bougie-lezen na een volgas-test (plug chop), het liefst met een nieuwe bougie. */
 export const PLUG_READING = [
   { id: 'rijk', label: 'Te rijk', desc: 'Zwart, nat of olieachtig. Roet op de isolator.' },

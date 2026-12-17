@@ -7,7 +7,7 @@ import { Button, Card, SectionTitle } from '@/components/ui';
 import { useAuth } from '@/hooks/useAuth';
 import * as authService from '@/services/auth';
 import { clearCache } from '@/services/offline-cache';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 export default function PrivacyScreen() {
@@ -100,9 +100,9 @@ export default function PrivacyScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: { padding: spacing.l, paddingBottom: spacing.xxl },
   body: { color: colors.text, lineHeight: 21 },
   hint: { color: colors.textMuted, fontSize: 12.5, marginTop: spacing.s },
-});
+}));

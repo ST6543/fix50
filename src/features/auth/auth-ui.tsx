@@ -13,7 +13,7 @@ import {
   type TextInputProps,
 } from 'react-native';
 
-import { colors, fonts, radii, shadows, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, shadows, spacing } from '@/theme';
 
 export function FieldInput({ label, error, ...props }: TextInputProps & { label: string; error?: string | null }) {
   const [focused, setFocused] = React.useState(false);
@@ -94,7 +94,7 @@ export function ErrorText({ children }: { children: React.ReactNode }) {
   return <Text style={styles.error}>{children}</Text>;
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   label: { fontSize: 13, color: colors.textMuted, fontFamily: fonts.body },
   input: {
     height: 52,
@@ -120,4 +120,4 @@ const styles = StyleSheet.create({
   linkBtn: { alignSelf: 'flex-start', height: 44, justifyContent: 'center' },
   linkLabel: { fontSize: 15, color: colors.primary, fontWeight: '600', fontFamily: fonts.bodySemiBold },
   error: { color: colors.danger, fontFamily: fonts.body, fontSize: 13, marginTop: spacing.xs },
-});
+}));

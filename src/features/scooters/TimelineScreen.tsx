@@ -44,7 +44,7 @@ import {
 } from '@/lib/timeline';
 import { resolveTimelineTarget } from '@/lib/timeline-links';
 import { formatDate } from '@/lib/format';
-import { colors, fonts, layout, radii, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, radii, spacing, typography } from '@/theme';
 
 type RouteParams = { Timeline: { scooterId?: string } | undefined };
 
@@ -260,7 +260,7 @@ function TimelineRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   list: {
     paddingHorizontal: layout.screenPadding,
@@ -313,7 +313,7 @@ const styles = StyleSheet.create({
     color: colors.primary,
     fontFamily: fonts.display,
     fontSize: 11.5,
-    fontWeight: '600',
+    fontWeight: '700',
     letterSpacing: 0.3,
   },
-});
+}));

@@ -9,7 +9,7 @@ import { Badge, Card, EmptyState, SkeletonScreen } from '@/components/ui';
 import { FlagIcon } from '@/components/icons';
 import { usePerformanceData } from '@/hooks/useAppData';
 import { formatDateTime, formatSeconds, formatSpeed } from '@/lib/format';
-import { colors, spacing } from '@/theme';
+import { createThemedStyles, colors, spacing } from '@/theme';
 
 type Nav = AppNav;
 
@@ -56,11 +56,11 @@ export default function PerformanceHistoryScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.l },
   card: { marginBottom: spacing.m },
   row: { flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' },
   main: { color: colors.text, fontWeight: '700', flexShrink: 1 },
   meta: { color: colors.textMuted, fontSize: 12.5, marginTop: 4 },
-});
+}));

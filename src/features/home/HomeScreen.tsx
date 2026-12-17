@@ -21,7 +21,7 @@ import { buildWeekOverview, buildWeekForecast } from '@/services/maintenance';
 import { computeFuelStats, listFuelLogs, type FuelStats } from '@/services/fuel';
 import { buildInsights } from '@/lib/insights';
 import { formatKmShort } from '@/lib/format';
-import { colors, fonts, layout, radii, shadows, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, layout, radii, shadows, spacing } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
@@ -253,7 +253,7 @@ export default function HomeScreen() {
         <Pressable
           accessibilityRole="button"
           accessibilityLabel="Status scooter openen"
-          onPress={() => tabNav.navigate('Werkplaats', { segment: 'onderhoud' })}
+          onPress={() => navigation.navigate('Status')}
           style={({ pressed }) => [styles.statusRow, pressed && { opacity: 0.85 }]}
         >
           <View style={[styles.statusDot, { backgroundColor: attention > 0 ? colors.warning : colors.success }]} />
@@ -350,7 +350,7 @@ export default function HomeScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   content: {
     flexGrow: 1,
@@ -458,4 +458,4 @@ const styles = StyleSheet.create({
     ...shadows.glow,
   },
   primaryBtnLabel: { color: colors.onPrimary, fontSize: 17, fontWeight: '700', fontFamily: fonts.displayBold },
-});
+}));

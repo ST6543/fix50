@@ -21,7 +21,7 @@ import { jetChoices, jetGroupHasRun, jetGroupLabel, JET_RETEST_WARNING } from '@
 import { supabase } from '@/lib/supabase';
 import type { TuningChange, TuningSetup, UUID } from '@/types';
 import { performanceRunSchema } from '@/lib/validation';
-import { colors, fonts, spacing, typography } from '@/theme';
+import { createThemedStyles, colors, fonts, spacing, typography } from '@/theme';
 import { showAlert } from '@/lib/alert';
 
 type Nav = AppNav;
@@ -467,7 +467,7 @@ export default function PerformanceRunScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   preWrap: { flex: 1, padding: spacing.xl, justifyContent: 'center', gap: spacing.m },
   preCard: { borderColor: colors.danger },
@@ -483,12 +483,12 @@ const styles = StyleSheet.create({
   runWrap: { flex: 1, alignItems: 'center', justifyContent: 'center', padding: spacing.xl },
   liveTag: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: spacing.s },
   liveDot: { width: 6, height: 6, borderRadius: 3, backgroundColor: colors.primary },
-  liveText: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12, fontWeight: '600', letterSpacing: 1.1, textTransform: 'uppercase' },
+  liveText: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12, fontWeight: '700', letterSpacing: 1.1, textTransform: 'uppercase' },
   bigSpeed: { fontFamily: fonts.displayBold, fontSize: 104, fontWeight: '700', color: colors.text, letterSpacing: -2 },
   bigSpeedUnit: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 13, fontWeight: '700', letterSpacing: 4, marginTop: spacing.xs },
   midRow: { flexDirection: 'row', gap: spacing.xl, marginTop: spacing.xl },
   midCell: { alignItems: 'center' },
-  midLabel: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12, fontWeight: '600', letterSpacing: 1, textTransform: 'uppercase' },
+  midLabel: { color: colors.textMuted, fontFamily: fonts.display, fontSize: 12, fontWeight: '700', letterSpacing: 1, textTransform: 'uppercase' },
   midValue: { color: colors.text, fontFamily: fonts.displayBold, fontSize: 24, fontWeight: '700', marginTop: 2 },
   stopBtn: { marginTop: spacing.xxl, alignSelf: 'stretch' },
-});
+}));

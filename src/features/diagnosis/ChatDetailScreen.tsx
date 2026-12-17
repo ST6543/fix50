@@ -15,7 +15,7 @@ import * as chatService from '@/services/chat';
 import * as maintenanceService from '@/services/maintenance';
 import * as scootersService from '@/services/scooters';
 import * as tuningService from '@/services/tuning';
-import { colors, fonts, radii, spacing } from '@/theme';
+import { createThemedStyles, colors, fonts, radii, spacing } from '@/theme';
 import type { ChatCheckOption, ChatMessage, ChatSource, UUID } from '@/types';
 import { showAlert } from '@/lib/alert';
 
@@ -328,7 +328,7 @@ function formatTime(iso: string): string {
   return d.toLocaleTimeString('nl-NL', { hour: '2-digit', minute: '2-digit' });
 }
 
-const styles = StyleSheet.create({
+const styles = createThemedStyles((colors) => ({
   safe: { flex: 1, backgroundColor: colors.background },
   list: { padding: spacing.l, paddingBottom: spacing.s, flexGrow: 1, justifyContent: 'flex-end' },
   msgRow: { flexDirection: 'row', marginBottom: spacing.m },
@@ -453,4 +453,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
-});
+}));

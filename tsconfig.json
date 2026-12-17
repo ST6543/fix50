@@ -12,6 +12,9 @@
       ],
       "npm:zod@3.25.76": [
         "node_modules/zod"
+      ],
+      "npm:svix@2.11.1": [
+        "node_modules/svix"
       ]
     },
     "allowImportingTsExtensions": true,

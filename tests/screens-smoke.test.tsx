@@ -9,6 +9,13 @@ import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react-native';
 
 import HomeScreen from '@/features/home/HomeScreen';
+import StatusScreen from '@/features/status/StatusScreen';
+import OnboardingScreen from '@/features/auth/OnboardingScreen';
+import SymptomScreen from '@/features/tuning/SymptomScreen';
+import CvtPartsScreen from '@/features/tuning/CvtPartsScreen';
+import AfstelkaartScreen from '@/features/tuning/AfstelkaartScreen';
+import PlugReadScreen from '@/features/tuning/PlugReadScreen';
+import PlugScanScreen from '@/features/tuning/PlugScanScreen';
 import MaintenanceScreen from '@/features/maintenance/MaintenanceScreen';
 import TuningScreen from '@/features/tuning/TuningScreen';
 import PerformanceScreen from '@/features/performance/PerformanceScreen';
@@ -41,6 +48,7 @@ jest.mock('@/hooks/useAuth', () => ({
     profile: { display_name: 'Sam' },
     session: { access_token: 'test' },
     loading: false,
+    refreshProfile: jest.fn(),
   }),
 }));
 
@@ -181,6 +189,26 @@ const mockRun: PerformanceRun = {
 
 const mockRefresh = jest.fn().mockResolvedValue(undefined);
 
+jest.mock('expo-image-picker', () => ({
+  requestCameraPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
+  requestMediaLibraryPermissionsAsync: jest.fn().mockResolvedValue({ granted: true }),
+  launchCameraAsync: jest.fn().mockResolvedValue({ canceled: true }),
+  launchImageLibraryAsync: jest.fn().mockResolvedValue({ canceled: true }),
+}));
+
+jest.mock('@/lib/image-shrink', () => ({ shrinkForScan: jest.fn() }));
+jest.mock('@/services/plug-scan', () => ({ scanPlugPhoto: jest.fn() }));
+jest.mock('@/services/tuning', () => ({
+  getActiveSetup: jest.fn().mockResolvedValue({
+    id: 'tuning-1',
+    name: 'Sport',
+    parts: { hoofdsproeier: 92 },
+    is_active: true,
+  }),
+  updateSetup: jest.fn().mockResolvedValue(undefined),
+  addChange: jest.fn().mockResolvedValue('sent'),
+}));
+
 jest.mock('@/hooks/useAppData', () => ({
   useMaintenanceData: () => ({
     items: [mockItem],
@@ -226,6 +254,7 @@ jest.mock('@/services/maintenance', () => {
   const actual = jest.requireActual('@/services/maintenance');
   return {
     ...actual,
+    listMaintenanceItems: jest.fn().mockResolvedValue([]),
     dismissReminder: jest.fn().mockResolvedValue(undefined),
   };
 });
@@ -257,15 +286,15 @@ describe('HomeScreen', () => {
 });
 
 describe('MaintenanceScreen', () => {
-  it('toont het plan, de samenvatting en de herinnering', () => {
+  it('toont het plan, de aandachtstaak en de herinnering', () => {
     renderScreen(<MaintenanceScreen embedded />);
 
-    expect(screen.getByText('Onderhoudsplan')).toBeTruthy();
-    expect(screen.getByText('Aerox')).toBeTruthy();
-    expect(screen.getByText('Actie nodig')).toBeTruthy();
-    // De plan-hero heeft dezelfde km-actie als Home.
-    expect(screen.getByLabelText('Kilometerstand bijwerken')).toBeTruthy();
+    expect(screen.getByText('Onderhoud')).toBeTruthy();
+    expect(screen.getByText(/Geschat op 12.100 km/)).toBeTruthy();
     expect(screen.getAllByText('Bougie vervangen').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Te laat').length).toBeGreaterThan(0);
+    expect(screen.getByLabelText('Registreer Bougie vervangen')).toBeTruthy();
+    expect(screen.getByLabelText('Onderhoud registreren')).toBeTruthy();
     expect(screen.getByText('Bougie is te laat')).toBeTruthy();
   });
 
@@ -305,13 +334,117 @@ describe('PerformanceScreen', () => {
 });
 
 describe('Werkplaats', () => {
-  it('opent op het onderhoudssegment met de plancijfers', () => {
+  it('opent op het onderhoudssegment met het onderhoudsplan', () => {
     mockRouteParams.segment = 'onderhoud';
     renderScreen(<WorkshopScreen />);
 
-    expect(screen.getByText('Werkplaats')).toBeTruthy();
-    expect(screen.getByText('Onderhoud')).toBeTruthy();
-    expect(screen.getByText('Onderhoudsplan')).toBeTruthy();
+    expect(screen.getByText('Diagnose')).toBeTruthy();
+    expect(screen.getAllByText('Onderhoud').length).toBeGreaterThan(0);
+    expect(screen.getAllByText('Bougie vervangen').length).toBeGreaterThan(0);
+  });
+});
+
+describe('StatusScreen', () => {
+  it('toont de status, het aandachtspunt en de registreeractie', () => {
+    renderScreen(<StatusScreen />);
+
+    expect(screen.getByText('Status')).toBeTruthy();
+    expect(screen.getByText('Aerox · 12.100 km')).toBeTruthy();
+    expect(screen.getByText('1 ding vraagt aandacht')).toBeTruthy();
+    expect(screen.getByText('Bougie vervangen')).toBeTruthy();
+    expect(screen.getByLabelText('Onderhoud registreren: Bougie vervangen')).toBeTruthy();
+  });
+});
+
+describe('OnboardingScreen', () => {
+  it('gaat door de drie stappen', () => {
+    const onboardingNav = { replace: jest.fn(), reset: jest.fn() };
+    renderScreen(
+      <OnboardingScreen
+        navigation={onboardingNav as never}
+        route={{ key: 'Onboarding', name: 'Onboarding' } as never}
+      />,
+    );
+
+    expect(screen.getByText('Voeg je scooter toe')).toBeTruthy();
+    fireEvent.changeText(screen.getByLabelText('Merk en type'), 'Mijn Aerox');
+    fireEvent.changeText(screen.getByLabelText('Kilometerstand'), '8420');
+    fireEvent.press(screen.getByText('Net gekocht'));
+    fireEvent.press(screen.getByLabelText('Volgende'));
+
+    expect(screen.getByText('Blijf op de hoogte')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Nu niet'));
+
+    expect(screen.getByText('Klaar om te starten')).toBeTruthy();
+    expect(screen.getByText('Je scooter staat in de garage')).toBeTruthy();
+  });
+});
+
+describe('Nieuwe ontwerpschermen', () => {
+  it('Symptoom-diagnose toont de symptomen en de voorgestelde richting', async () => {
+    renderScreen(<SymptomScreen />);
+
+    expect(screen.getByText('Symptoom')).toBeTruthy();
+    expect(screen.getByText('Hakkelt op vol gas')).toBeTruthy();
+    expect(screen.getByText('Mengsel te arm bij vol gas')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('Zwarte rook'));
+    expect(screen.getByText('Mengsel te rijk')).toBeTruthy();
+
+    fireEvent.press(screen.getByLabelText('Hakkelt op vol gas'));
+    fireEvent.press(screen.getByLabelText('Pas toe op setup'));
+
+    const tuningService = jest.requireMock('@/services/tuning') as {
+      updateSetup: jest.Mock;
+      addChange: jest.Mock;
+    };
+    await waitFor(() =>
+      expect(tuningService.updateSetup).toHaveBeenCalledWith('tuning-1', {
+        parts: expect.objectContaining({ hoofdsproeier: 93 }),
+      }),
+    );
+    expect(tuningService.addChange).toHaveBeenCalled();
+  });
+
+  it('CVT-onderdelen toont de vier onderdelen en start de simulator', () => {
+    renderScreen(<CvtPartsScreen />);
+
+    expect(screen.getByText('CVT-onderdelen')).toBeTruthy();
+    expect(screen.getByText('1  Rollengewicht')).toBeTruthy();
+    expect(screen.getByText('3  Aandrijfsnaar')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Simuleer snelheid en toeren'));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('TuningSimulator');
+  });
+
+  it('Afstelkaart toont de gasstanden en opent de afstelhulp op vol gas', () => {
+    renderScreen(<AfstelkaartScreen />);
+
+    expect(screen.getByText('Afstelkaart')).toBeTruthy();
+    expect(screen.getByText('Stationair-schroef')).toBeTruthy();
+    expect(screen.getByText('Stel altijd één ding tegelijk af en meet daarna opnieuw.')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Verstel Vol gas'));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('Afstel', {
+      circuit: 'full',
+      partLabel: 'Hoofdsproeier',
+    });
+  });
+
+  it('Bougie lezen toont de vier kleuren en opent de scanner', () => {
+    renderScreen(<PlugReadScreen />);
+
+    expect(screen.getByText('Bougie lezen')).toBeTruthy();
+    expect(screen.getByText('Lichtbruin')).toBeTruthy();
+    expect(screen.getByText('Nat, olie')).toBeTruthy();
+    fireEvent.press(screen.getByLabelText('Scan mijn bougie'));
+    expect(mockNavigation.navigate).toHaveBeenCalledWith('PlugScan');
+  });
+
+  it('Bougie scannen toont de zoeker, daglimiet en sluiter', () => {
+    renderScreen(<PlugScanScreen />);
+
+    expect(screen.getByText('Bougie scannen')).toBeTruthy();
+    expect(screen.getByText('Max 20 scans per dag')).toBeTruthy();
+    expect(screen.getByLabelText('Scan bougie')).toBeTruthy();
   });
 });
 
